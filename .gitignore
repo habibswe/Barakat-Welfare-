@@ -1,0 +1,34 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+/build
+
+# testing
+/coverage
+/playwright-report/
+/test-results/
+/blob-report/
+
+# env & secrets (never commit real secrets)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# supabase local temp
+supabase/.temp/
+
+# vercel
+.vercel
+
+# debug & os
+npm-debug.log*
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
