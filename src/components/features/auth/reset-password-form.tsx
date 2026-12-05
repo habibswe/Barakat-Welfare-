@@ -7,15 +7,13 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FieldWrapper, Input } from "@/components/ui/input";
+import { FieldWrapper, PasswordInput } from "@/components/ui/input";
 
 const resetSchema = z
   .object({
     password: z
       .string()
-      .min(8, "Password must be at least 8 characters")
-      .regex(/[A-Za-z]/, "Password must include at least one letter")
-      .regex(/[0-9]/, "Password must include at least one number"),
+      .min(6, "Password must be at least 6 characters"),
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -71,7 +69,7 @@ export function ResetPasswordForm() {
       <CardHeader>
         <CardTitle>Set your password</CardTitle>
         <CardDescription>
-          Choose a strong password (at least 8 characters with letters and numbers).
+          Choose a password (at least 6 characters).
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -84,9 +82,8 @@ export function ResetPasswordForm() {
             {error ? <Alert tone="error">{error}</Alert> : null}
 
             <FieldWrapper id="new-password" label="New password" required>
-              <Input
+              <PasswordInput
                 id="new-password"
-                type="password"
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -95,9 +92,8 @@ export function ResetPasswordForm() {
             </FieldWrapper>
 
             <FieldWrapper id="confirm-password" label="Confirm password" required>
-              <Input
+              <PasswordInput
                 id="confirm-password"
-                type="password"
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

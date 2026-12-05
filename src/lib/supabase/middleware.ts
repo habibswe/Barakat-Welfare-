@@ -12,7 +12,13 @@ function isPublicPath(pathname: string): boolean {
   if (PUBLIC_AUTH_PATHS.has(pathname)) {
     return true;
   }
-  return pathname.startsWith("/_next") || pathname.startsWith("/favicon");
+  return (
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/favicon") ||
+    pathname.startsWith("/icon") ||
+    pathname.startsWith("/apple-icon") ||
+    pathname === "/logo.png"
+  );
 }
 
 export async function updateSession(request: NextRequest) {

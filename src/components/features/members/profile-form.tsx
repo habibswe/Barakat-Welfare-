@@ -7,7 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FieldWrapper, Input } from "@/components/ui/input";
+import { FieldWrapper, Input, PasswordInput } from "@/components/ui/input";
 import type { MemberRole, MemberStatus } from "@/types/domain";
 
 export function ProfileForm({
@@ -57,10 +57,10 @@ export function ProfileForm({
   async function handlePasswordSubmit(e: React.FormEvent) {
     e.preventDefault();
     setPwMsg(null);
-    if (newPassword.length < 8) {
+    if (newPassword.length < 6) {
       setPwMsg({
         tone: "error",
-        text: "Password must be at least 8 characters.",
+        text: "Password must be at least 6 characters.",
       });
       return;
     }
@@ -142,8 +142,7 @@ export function ProfileForm({
         <CardHeader>
           <CardTitle>Security & Password</CardTitle>
           <CardDescription>
-            Change your account password. Use at least 8 characters with letters
-            and numbers.
+            Change your account password (at least 6 characters).
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -151,9 +150,8 @@ export function ProfileForm({
             {pwMsg ? <Alert tone={pwMsg.tone}>{pwMsg.text}</Alert> : null}
 
             <FieldWrapper id="profile-new-pw" label="New password" required>
-              <Input
+              <PasswordInput
                 id="profile-new-pw"
-                type="password"
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -166,9 +164,8 @@ export function ProfileForm({
               label="Confirm new password"
               required
             >
-              <Input
+              <PasswordInput
                 id="profile-confirm-pw"
-                type="password"
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

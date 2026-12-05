@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ShieldCheck } from "lucide-react";
+import Image from "next/image";
 
 export default function AuthLayout({
   children,
@@ -10,8 +10,15 @@ export default function AuthLayout({
     <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-md space-y-6">
         <div className="text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-700 text-white">
-            <ShieldCheck className="h-6 w-6" />
+          <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm ring-1 ring-slate-200">
+            <Image
+              src="/logo.png"
+              alt="Barakat Welfare Society Logo"
+              width={80}
+              height={80}
+              className="h-full w-full object-contain"
+              priority
+            />
           </div>
           <h1 className="mt-4 text-xl font-semibold tracking-tight text-slate-900">
             Barakat Welfare Society

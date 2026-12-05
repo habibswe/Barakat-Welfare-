@@ -7,7 +7,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FieldWrapper, Input } from "@/components/ui/input";
+import { FieldWrapper, Input, PasswordInput } from "@/components/ui/input";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
@@ -87,12 +87,11 @@ export function LoginForm({
           </FieldWrapper>
 
           <FieldWrapper id="password" label="Password" required>
-            <Input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               autoComplete="current-password"
-              placeholder="••••••••"
+              placeholder="••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
