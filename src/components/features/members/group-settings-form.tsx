@@ -13,11 +13,13 @@ export function GroupSettingsForm({
   initialMonthlyAmount,
   currency,
   timezone,
+  canEdit,
 }: {
   initialName: string;
   initialMonthlyAmount: string;
   currency: string;
   timezone: string;
+  canEdit: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = React.useState(initialName);
@@ -30,6 +32,7 @@ export function GroupSettingsForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!canEdit) return;
     setFeedback(null);
     setSaving(true);
     try {
@@ -60,6 +63,12 @@ export function GroupSettingsForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {!canEdit ? (
+            <Alert tone="info">
+              Read-only mode: Only the Super Admin can modify society settings.
+            </Alert>
+          ) : null}
+
           {feedback ? (
             <Alert tone={feedback.tone}>{feedback.text}</Alert>
           ) : null}
@@ -69,6 +78,7 @@ export function GroupSettingsForm({
               id="group-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              disabled={!canEdit}
               required
             />
           </FieldWrapper>
@@ -84,6 +94,7 @@ export function GroupSettingsForm({
               inputMode="decimal"
               value={monthlyAmount}
               onChange={(e) => setMonthlyAmount(e.target.value)}
+              disabled={!canEdit}
               required
             />
           </FieldWrapper>
@@ -97,9 +108,11 @@ export function GroupSettingsForm({
             </FieldWrapper>
           </div>
 
-          <Button type="submit" isLoading={saving}>
-            Save settings
-          </Button>
+          {canEdit ? (
+            <Button type="submit" isLoading={saving}>
+              Save settings
+            </Button>
+          ) : null}
         </form>
       </CardContent>
     </Card>

@@ -41,6 +41,7 @@ export default async function ContributionsPage() {
       <ContributionsView
         contributions={contributions}
         unallocatedDeposits={unallocatedDeposits}
+        currentMemberId={ctx.memberId}
         defaultYear={today.year}
         defaultMonth={today.month}
       />

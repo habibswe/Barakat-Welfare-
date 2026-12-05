@@ -20,6 +20,7 @@ import {
   calculateRemainingPoisha,
   deriveContributionStatus,
 } from "@/lib/finance/contributions";
+import { poishaToEnglishWords } from "@/lib/finance/words";
 
 describe("money arithmetic (poisha precision, zero float drift)", () => {
   it("parses and formats exact decimals without IEEE-754 drift", () => {
@@ -156,5 +157,16 @@ describe("derived contribution statuses", () => {
   it("calculates remaining balance safely without negative values", () => {
     expect(calculateRemainingPoisha(500_000, 200_000)).toBe(300_000);
     expect(calculateRemainingPoisha(500_000, 600_000)).toBe(0);
+  });
+
+  it("formats poisha into English South-Asian Taka words", () => {
+    expect(poishaToEnglishWords(0)).toBe("Zero Taka Only");
+    expect(poishaToEnglishWords(5_000_000)).toBe("Fifty Thousand Taka Only");
+    expect(poishaToEnglishWords(15_500_000)).toBe(
+      "One Lakh Fifty-Five Thousand Taka Only"
+    );
+    expect(poishaToEnglishWords(150_050)).toBe(
+      "One Thousand Five Hundred Taka and Fifty Poisha Only"
+    );
   });
 });

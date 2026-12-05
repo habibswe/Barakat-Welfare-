@@ -8,16 +8,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldWrapper, Input, PasswordInput } from "@/components/ui/input";
-import type { MemberRole, MemberStatus } from "@/types/domain";
+import {
+  formatMemberRoleLabel,
+  type MemberRole,
+  type MemberStatus,
+} from "@/types/domain";
 
 export function ProfileForm({
   email,
+  username,
   initialFullName,
   initialPhone,
   role,
   status,
 }: {
   email: string;
+  username: string | null;
   initialFullName: string;
   initialPhone: string | null;
   role: MemberRole;
@@ -102,15 +108,40 @@ export function ProfileForm({
 
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
               <span className="text-slate-600">Role:</span>
-              <Badge tone={role === "ADMIN" ? "info" : "neutral"}>{role}</Badge>
+              <Badge
+                tone={
+                  role === "SUPER_ADMIN"
+                    ? "success"
+                    : role === "ADMIN"
+                    ? "info"
+                    : "neutral"
+                }
+              >
+                {formatMemberRoleLabel(role)}
+              </Badge>
               <span className="ml-2 text-slate-600">Status:</span>
               <Badge tone={status === "ACTIVE" ? "success" : "warning"}>
                 {status}
               </Badge>
             </div>
 
+            {username ? (
+              <FieldWrapper id="profile-username" label="Username">
+                <Input id="profile-username" value={`@${username}`} disabled />
+              </FieldWrapper>
+            ) : null}
+
             <FieldWrapper id="profile-email" label="Email address">
-              <Input id="profile-email" type="email" value={email} disabled />
+              <Input
+                id="profile-email"
+                type="email"
+                value={
+                  email.endsWith("@member.barakat.local")
+                    ? "Not set (username login)"
+                    : email
+                }
+                disabled
+              />
             </FieldWrapper>
 
             <FieldWrapper id="profile-name" label="Full name" required>

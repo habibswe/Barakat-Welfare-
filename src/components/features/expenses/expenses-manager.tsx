@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Receipt, RotateCcw } from "lucide-react";
+import { Receipt, RotateCcw, Search } from "lucide-react";
 import { reverseExpenseAction } from "@/actions/expenses";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,9 +11,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FieldWrapper, Input, Select, Textarea } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination";
 import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate } from "@/lib/finance/dates";
 import { formatBdt } from "@/lib/finance/money";
+import { slicePage } from "@/lib/pagination";
 import type { ExpenseItem } from "@/lib/queries/admin";
 import { EXPENSE_CATEGORIES } from "@/lib/validation/expense";
 
@@ -42,6 +44,30 @@ export function ExpensesManager({
   );
   const [reversalReason, setReversalReason] = React.useState("");
   const [reversing, setReversing] = React.useState(false);
+
+  const [expSearch, setExpSearch] = React.useState("");
+  const [expStatusFilter, setExpStatusFilter] = React.useState<"ALL" | "POSTED" | "REVERSED">("ALL");
+  const [page, setPage] = React.useState(1);
+  const pageSize = 15;
+
+  const filteredExpenses = React.useMemo(() => {
+    const q = expSearch.trim().toLowerCase();
+    return expenses.filter((exp) => {
+      if (expStatusFilter !== "ALL" && exp.status !== expStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        exp.category.toLowerCase().includes(q) ||
+        exp.description.toLowerCase().includes(q)
+      );
+    });
+  }, [expenses, expSearch, expStatusFilter]);
+
+  const pagedExpenses = React.useMemo(
+    () => slicePage(filteredExpenses, page, pageSize),
+    [filteredExpenses, page]
+  );
 
   async function handleCreateExpense(e: React.FormEvent) {
     e.preventDefault();
@@ -213,89 +239,189 @@ export function ExpensesManager({
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Posted & Reversed Expenses</CardTitle>
-          <CardDescription>
-            Complete history of society expenditures.
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Posted &amp; Reversed Expenses</CardTitle>
+            <CardDescription>
+              {filteredExpenses.length} of {expenses.length} society expenses.
+            </CardDescription>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={expSearch}
+                onChange={(e) => {
+                  setExpSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search category or note..."
+                className="h-9 pl-8 sm:w-52"
+                aria-label="Search expenses"
+              />
+            </div>
+            <Select
+              aria-label="Filter expense status"
+              value={expStatusFilter}
+              onChange={(e) => {
+                setExpStatusFilter(
+                  e.target.value as "ALL" | "POSTED" | "REVERSED"
+                );
+                setPage(1);
+              }}
+              className="h-9 sm:w-36"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="POSTED">Posted</option>
+              <option value="REVERSED">Reversed</option>
+            </Select>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
-          {expenses.length === 0 ? (
+          {pagedExpenses.items.length === 0 ? (
             <div className="p-5">
               <EmptyState
-                title="No expenses recorded"
+                title="No matching expenses"
                 description="Posted society expenses will appear here."
               />
             </div>
           ) : (
-            <TableContainer>
-              <thead>
-                <tr>
-                  <Th>Date</Th>
-                  <Th>Category</Th>
-                  <Th>Description</Th>
-                  <Th className="text-right">Amount</Th>
-                  <Th>Status</Th>
-                  <Th className="text-right">Actions</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {expenses.map((exp) => (
-                  <tr key={exp.id}>
-                    <Td className="whitespace-nowrap">
-                      {formatDhakaDate(exp.expenseDate)}
-                    </Td>
-                    <Td className="whitespace-nowrap font-medium">
-                      {exp.category}
-                    </Td>
-                    <Td className="max-w-sm">
-                      <div>{exp.description}</div>
-                      {exp.status === "REVERSED" && exp.reversalReason ? (
-                        <div className="mt-1 text-xs text-slate-500">
-                          Reversed by {exp.reversedByName}: {exp.reversalReason}
-                        </div>
-                      ) : null}
-                    </Td>
-                    <Td className="text-right font-semibold tabular-nums text-rose-700">
-                      {formatBdt(exp.amountPoisha)}
-                    </Td>
-                    <Td>
-                      <Badge
-                        tone={exp.status === "POSTED" ? "neutral" : "warning"}
-                      >
-                        {exp.status}
-                      </Badge>
-                    </Td>
-                    <Td className="text-right">
-                      <div className="flex justify-end gap-2">
-                        {exp.receiptPath ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => openReceipt(exp.id)}
-                          >
-                            Receipt
-                          </Button>
-                        ) : null}
-                        {exp.status === "POSTED" ? (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() => {
-                              setReversalReason("");
-                              setReverseTarget(exp);
-                            }}
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Reverse
-                          </Button>
-                        ) : null}
+            <>
+              <div className="divide-y divide-slate-200 sm:hidden">
+                {pagedExpenses.items.map((exp) => (
+                  <div key={exp.id} className="space-y-2 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-medium text-slate-900">
+                          {exp.category}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {formatDhakaDate(exp.expenseDate)}
+                        </p>
                       </div>
-                    </Td>
-                  </tr>
+                      <div className="text-right">
+                        <p className="font-semibold text-rose-700 tabular-nums">
+                          {formatBdt(exp.amountPoisha)}
+                        </p>
+                        <Badge
+                          tone={exp.status === "POSTED" ? "neutral" : "warning"}
+                        >
+                          {exp.status}
+                        </Badge>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-600">{exp.description}</p>
+                    {exp.status === "REVERSED" && exp.reversalReason ? (
+                      <p className="text-xs text-slate-500">
+                        Reversed by {exp.reversedByName}: {exp.reversalReason}
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {exp.receiptPath ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => openReceipt(exp.id)}
+                        >
+                          Receipt
+                        </Button>
+                      ) : null}
+                      {exp.status === "POSTED" ? (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => {
+                            setReversalReason("");
+                            setReverseTarget(exp);
+                          }}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Reverse
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </TableContainer>
+              </div>
+
+              <div className="hidden sm:block">
+                <TableContainer>
+                  <thead>
+                    <tr>
+                      <Th>Date</Th>
+                      <Th>Category</Th>
+                      <Th>Description</Th>
+                      <Th className="text-right">Amount</Th>
+                      <Th>Status</Th>
+                      <Th className="text-right">Actions</Th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {pagedExpenses.items.map((exp) => (
+                      <tr key={exp.id}>
+                        <Td className="whitespace-nowrap">
+                          {formatDhakaDate(exp.expenseDate)}
+                        </Td>
+                        <Td className="whitespace-nowrap font-medium">
+                          {exp.category}
+                        </Td>
+                        <Td className="max-w-sm">
+                          <div>{exp.description}</div>
+                          {exp.status === "REVERSED" && exp.reversalReason ? (
+                            <div className="mt-1 text-xs text-slate-500">
+                              Reversed by {exp.reversedByName}:{" "}
+                              {exp.reversalReason}
+                            </div>
+                          ) : null}
+                        </Td>
+                        <Td className="text-right font-semibold text-rose-700 tabular-nums">
+                          {formatBdt(exp.amountPoisha)}
+                        </Td>
+                        <Td>
+                          <Badge
+                            tone={exp.status === "POSTED" ? "neutral" : "warning"}
+                          >
+                            {exp.status}
+                          </Badge>
+                        </Td>
+                        <Td className="text-right">
+                          <div className="flex justify-end gap-2">
+                            {exp.receiptPath ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => openReceipt(exp.id)}
+                              >
+                                Receipt
+                              </Button>
+                            ) : null}
+                            {exp.status === "POSTED" ? (
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                onClick={() => {
+                                  setReversalReason("");
+                                  setReverseTarget(exp);
+                                }}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Reverse
+                              </Button>
+                            ) : null}
+                          </div>
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableContainer>
+              </div>
+              <PaginationControls
+                page={pagedExpenses.page}
+                pageSize={pageSize}
+                totalCount={pagedExpenses.totalCount}
+                onPageChange={setPage}
+              />
+            </>
           )}
         </CardContent>
       </Card>

@@ -30,6 +30,8 @@ export function DashboardView({
   currentMonthContributions,
   recentTransactions,
   pendingDeposits = [],
+  ownContributions = [],
+  ownDeposits = [],
 }: {
   isAdminView: boolean;
   summary: GroupFinancialSummaryData;
@@ -38,6 +40,8 @@ export function DashboardView({
   currentMonthContributions: ContributionSummaryItem[];
   recentTransactions: LedgerTransactionItem[];
   pendingDeposits?: DepositSummaryItem[];
+  ownContributions?: ContributionSummaryItem[];
+  ownDeposits?: DepositSummaryItem[];
 }) {
   const expectedTotalPoisha = sumPoisha(
     currentMonthContributions.map((c) => c.expectedPoisha)
@@ -55,6 +59,12 @@ export function DashboardView({
   const paidCount = currentMonthContributions.filter(
     (c) => c.derivedStatus === "PAID"
   ).length;
+
+  const ownOverdue = ownContributions.filter(
+    (c) => c.derivedStatus === "OVERDUE"
+  );
+  const ownPendingDeposits = ownDeposits.filter((d) => d.status === "PENDING");
+  const latestRejectedDeposit = ownDeposits.find((d) => d.status === "REJECTED");
 
   return (
     <div className="space-y-6">
@@ -75,6 +85,68 @@ export function DashboardView({
               className="inline-flex items-center gap-1 font-semibold text-amber-900 underline"
             >
               Review queue <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </Alert>
+      ) : null}
+
+      {!isAdminView && ownPendingDeposits.length > 0 ? (
+        <Alert
+          tone="info"
+          title={`${ownPendingDeposits.length} of your deposit ${
+            ownPendingDeposits.length === 1 ? "submission is" : "submissions are"
+          } awaiting admin approval`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Pending deposits stay private and are only added to the society
+              balance once approved by an administrator.
+            </span>
+            <Link
+              href="/submit-deposit"
+              className="inline-flex items-center gap-1 font-semibold underline"
+            >
+              View status <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </Alert>
+      ) : null}
+
+      {!isAdminView && ownOverdue.length > 0 ? (
+        <Alert
+          tone="error"
+          title={`You have ${ownOverdue.length} overdue monthly ${
+            ownOverdue.length === 1 ? "contribution" : "contributions"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Total overdue:{" "}
+              {formatBdt(sumPoisha(ownOverdue.map((c) => c.remainingPoisha)))}.
+            </span>
+            <Link
+              href="/submit-deposit"
+              className="inline-flex items-center gap-1 font-semibold underline"
+            >
+              Submit deposit <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </Alert>
+      ) : null}
+
+      {!isAdminView && latestRejectedDeposit ? (
+        <Alert tone="warning" title="Deposit Rejected">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Ref <span className="font-mono">{latestRejectedDeposit.bankReference}</span> (
+              {formatBdt(latestRejectedDeposit.amountPoisha)}) was rejected:{" "}
+              {latestRejectedDeposit.rejectionReason || "Contact an administrator."}
+            </span>
+            <Link
+              href="/submit-deposit"
+              className="inline-flex items-center gap-1 font-semibold underline"
+            >
+              Resubmit <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </Alert>
@@ -166,10 +238,10 @@ export function DashboardView({
         </CardContent>
       </Card>
 
-      {/* Admin-only Pending Submissions Table */}
+      {/* Admin-only Pending Submissions Table / Cards */}
       {isAdminView ? (
         <Card>
-          <CardHeader className="flex items-center justify-between">
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-amber-600" />
@@ -196,36 +268,56 @@ export function DashboardView({
                 />
               </div>
             ) : (
-              <TableContainer>
-                <thead>
-                  <tr>
-                    <Th>Member</Th>
-                    <Th>Date</Th>
-                    <Th>Reference</Th>
-                    <Th className="text-right">Amount</Th>
-                    <Th>Status</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
+              <>
+                <div className="divide-y divide-slate-200 sm:hidden">
                   {pendingDeposits.slice(0, 5).map((d) => (
-                    <tr key={d.id}>
-                      <Td className="font-medium text-slate-900">
-                        {d.memberName}
-                      </Td>
-                      <Td className="whitespace-nowrap">
-                        {formatDhakaDate(d.depositDate)}
-                      </Td>
-                      <Td className="font-mono text-xs">{d.bankReference}</Td>
-                      <Td className="text-right font-semibold tabular-nums">
-                        {formatBdt(d.amountPoisha)}
-                      </Td>
-                      <Td>
-                        <Badge tone="warning">PENDING</Badge>
-                      </Td>
-                    </tr>
+                    <div key={d.id} className="space-y-1.5 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-medium text-slate-900">{d.memberName}</p>
+                        <p className="font-semibold text-slate-900 tabular-nums">
+                          {formatBdt(d.amountPoisha)}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-slate-500">
+                        <span>{formatDhakaDate(d.depositDate)}</span>
+                        <span className="font-mono">{d.bankReference}</span>
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </TableContainer>
+                </div>
+                <div className="hidden sm:block">
+                  <TableContainer>
+                    <thead>
+                      <tr>
+                        <Th>Member</Th>
+                        <Th>Date</Th>
+                        <Th>Reference</Th>
+                        <Th className="text-right">Amount</Th>
+                        <Th>Status</Th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {pendingDeposits.slice(0, 5).map((d) => (
+                        <tr key={d.id}>
+                          <Td className="font-medium text-slate-900">
+                            {d.memberName}
+                          </Td>
+                          <Td className="whitespace-nowrap">
+                            {formatDhakaDate(d.depositDate)}
+                          </Td>
+                          <Td className="font-mono text-xs">{d.bankReference}</Td>
+                          <Td className="text-right font-semibold tabular-nums">
+                            {formatBdt(d.amountPoisha)}
+                          </Td>
+                          <Td>
+                            <Badge tone="warning">PENDING</Badge>
+                          </Td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </TableContainer>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -259,32 +351,53 @@ export function DashboardView({
                 />
               </div>
             ) : (
-              <TableContainer>
-                <thead>
-                  <tr>
-                    <Th>Member</Th>
-                    <Th className="text-right">Paid</Th>
-                    <Th>Status</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
+              <>
+                <div className="divide-y divide-slate-200 sm:hidden">
                   {currentMonthContributions.map((c) => (
-                    <tr key={c.id}>
-                      <Td className="font-medium text-slate-900">
-                        {c.fullName}
-                      </Td>
-                      <Td className="text-right tabular-nums">
-                        {formatBdt(c.approvedAllocatedPoisha)}
-                      </Td>
-                      <Td>
-                        <Badge tone={CONTRIBUTION_TONES[c.derivedStatus]}>
-                          {c.derivedStatus}
-                        </Badge>
-                      </Td>
-                    </tr>
+                    <div key={c.id} className="flex items-center justify-between gap-2 p-4">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-slate-900">
+                          {c.fullName}
+                        </p>
+                        <p className="text-xs text-slate-500 tabular-nums">
+                          Paid: {formatBdt(c.approvedAllocatedPoisha)}
+                        </p>
+                      </div>
+                      <Badge tone={CONTRIBUTION_TONES[c.derivedStatus]}>
+                        {c.derivedStatus}
+                      </Badge>
+                    </div>
                   ))}
-                </tbody>
-              </TableContainer>
+                </div>
+                <div className="hidden sm:block">
+                  <TableContainer>
+                    <thead>
+                      <tr>
+                        <Th>Member</Th>
+                        <Th className="text-right">Paid</Th>
+                        <Th>Status</Th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {currentMonthContributions.map((c) => (
+                        <tr key={c.id}>
+                          <Td className="font-medium text-slate-900">
+                            {c.fullName}
+                          </Td>
+                          <Td className="text-right tabular-nums">
+                            {formatBdt(c.approvedAllocatedPoisha)}
+                          </Td>
+                          <Td>
+                            <Badge tone={CONTRIBUTION_TONES[c.derivedStatus]}>
+                              {c.derivedStatus}
+                            </Badge>
+                          </Td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </TableContainer>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -314,27 +427,22 @@ export function DashboardView({
                 />
               </div>
             ) : (
-              <TableContainer>
-                <thead>
-                  <tr>
-                    <Th>Date</Th>
-                    <Th>Description</Th>
-                    <Th className="text-right">Amount</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
+              <>
+                <div className="divide-y divide-slate-200 sm:hidden">
                   {recentTransactions.map((tx) => {
                     const isCredit = tx.direction === "CREDIT";
                     return (
-                      <tr key={tx.id}>
-                        <Td className="whitespace-nowrap text-xs">
-                          {formatDhakaDate(tx.effectiveDate)}
-                        </Td>
-                        <Td className="max-w-xs truncate text-sm">
-                          {tx.description}
-                        </Td>
-                        <Td
-                          className={`text-right font-semibold tabular-nums ${
+                      <div key={tx.id} className="flex items-center justify-between gap-2 p-4">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-900">
+                            {tx.description}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {formatDhakaDate(tx.effectiveDate)}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 text-sm font-semibold tabular-nums ${
                             isCredit ? "text-emerald-700" : "text-rose-700"
                           }`}
                         >
@@ -342,12 +450,48 @@ export function DashboardView({
                             isCredit ? tx.amountPoisha : -tx.amountPoisha,
                             { showPlusSign: true }
                           )}
-                        </Td>
-                      </tr>
+                        </span>
+                      </div>
                     );
                   })}
-                </tbody>
-              </TableContainer>
+                </div>
+                <div className="hidden sm:block">
+                  <TableContainer>
+                    <thead>
+                      <tr>
+                        <Th>Date</Th>
+                        <Th>Description</Th>
+                        <Th className="text-right">Amount</Th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {recentTransactions.map((tx) => {
+                        const isCredit = tx.direction === "CREDIT";
+                        return (
+                          <tr key={tx.id}>
+                            <Td className="whitespace-nowrap text-xs">
+                              {formatDhakaDate(tx.effectiveDate)}
+                            </Td>
+                            <Td className="max-w-xs truncate text-sm">
+                              {tx.description}
+                            </Td>
+                            <Td
+                              className={`text-right font-semibold tabular-nums ${
+                                isCredit ? "text-emerald-700" : "text-rose-700"
+                              }`}
+                            >
+                              {formatBdt(
+                                isCredit ? tx.amountPoisha : -tx.amountPoisha,
+                                { showPlusSign: true }
+                              )}
+                            </Td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </TableContainer>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>

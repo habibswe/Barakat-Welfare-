@@ -3,14 +3,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { z } from "zod";
-import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { signInWithIdentifierAction } from "@/actions/auth";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldWrapper, Input, PasswordInput } from "@/components/ui/input";
 
 const loginSchema = z.object({
-  email: z.string().trim().email("Enter a valid email address"),
+  identifier: z
+    .string()
+    .trim()
+    .min(3, "Enter your username or email address"),
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
@@ -21,7 +24,7 @@ export function LoginForm({
   initialError?: string;
   nextPath?: string;
 }) {
-  const [email, setEmail] = React.useState("");
+  const [identifier, setIdentifier] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(initialError ?? null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -30,7 +33,7 @@ export function LoginForm({
     e.preventDefault();
     setError(null);
 
-    const parsed = loginSchema.safeParse({ email, password });
+    const parsed = loginSchema.safeParse({ identifier, password });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check your login details");
       return;
@@ -38,14 +41,13 @@ export function LoginForm({
 
     setIsSubmitting(true);
     try {
-      const supabase = createSupabaseBrowserClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: parsed.data.email,
+      const res = await signInWithIdentifierAction({
+        identifier: parsed.data.identifier,
         password: parsed.data.password,
       });
 
-      if (signInError) {
-        setError(signInError.message);
+      if (!res.ok) {
+        setError(res.message ?? "Invalid login credentials");
         return;
       }
 
@@ -66,22 +68,24 @@ export function LoginForm({
       <CardHeader>
         <CardTitle>Sign in to your account</CardTitle>
         <CardDescription>
-          Enter your invited email address and password.
+          Enter your username or email address and password.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {error ? <Alert tone="error">{error}</Alert> : null}
 
-          <FieldWrapper id="email" label="Email address" required>
+          <FieldWrapper id="identifier" label="Username or Email" required>
             <Input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="member@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              id="identifier"
+              name="identifier"
+              type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="username"
+              placeholder="username or member@example.com"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
               required
             />
           </FieldWrapper>
@@ -107,7 +111,7 @@ export function LoginForm({
             </Link>
           </div>
 
-          <Button type="submit" className="w-full" isLoading={isSubmitting}>
+          <Button type="submit" className="w-full min-h-11" isLoading={isSubmitting}>
             Sign in
           </Button>
         </form>

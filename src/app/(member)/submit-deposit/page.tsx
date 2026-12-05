@@ -3,6 +3,8 @@ import { requireMemberContext } from "@/lib/auth/guards";
 import { getDhakaToday } from "@/lib/finance/dates";
 import { poishaToDecimalString } from "@/lib/finance/money";
 import {
+  ensureCurrentMonthContributions,
+  getContributionsForGroup,
   getGroupFinancialSummary,
   getMemberOwnDeposits,
 } from "@/lib/queries/financial";
@@ -14,10 +16,27 @@ export const metadata: Metadata = {
 
 export default async function SubmitDepositPage() {
   const ctx = await requireMemberContext();
-  const [summary, ownDeposits] = await Promise.all([
+  await ensureCurrentMonthContributions(ctx.groupId);
+
+  const [summary, allContributions, ownDeposits] = await Promise.all([
     getGroupFinancialSummary(ctx.groupId),
+    getContributionsForGroup(ctx.groupId),
     getMemberOwnDeposits(ctx.groupId, ctx.memberId),
   ]);
+
+  const unpaidMonths = allContributions
+    .filter((c) => c.memberId === ctx.memberId && c.remainingPoisha > 0)
+    .sort((a, b) =>
+      a.periodYear !== b.periodYear
+        ? a.periodYear - b.periodYear
+        : a.periodMonth - b.periodMonth
+    )
+    .map((c) => ({
+      year: c.periodYear,
+      month: c.periodMonth,
+      remainingPoisha: c.remainingPoisha,
+      derivedStatus: c.derivedStatus,
+    }));
 
   const today = getDhakaToday();
   const expectedBdt = poishaToDecimalString(
@@ -42,6 +61,7 @@ export default async function SubmitDepositPage() {
         defaultMonth={today.month}
         monthlyExpectedBdt={expectedBdt}
         ownDeposits={ownDeposits}
+        unpaidMonths={unpaidMonths}
       />
     </div>
   );

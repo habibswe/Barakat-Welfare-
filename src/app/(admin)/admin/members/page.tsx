@@ -16,7 +16,7 @@ export default async function AdminMembersPage() {
   const ctx = await requireAdminContext();
   const supabase = await createSupabaseServerClient();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("group_members")
     .select(
       `
@@ -29,46 +29,64 @@ export default async function AdminMembersPage() {
       profiles!group_members_user_id_fkey!inner (
         full_name,
         email,
+        username,
         phone
       )
     `
     )
     .eq("group_id", ctx.groupId)
-    .order("role", { ascending: true })
     .order("invited_at", { ascending: true });
 
-  const members: MemberListItem[] = (data ?? []).map((row) => {
-    const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
-    return {
-      id: row.id,
-      userId: row.user_id,
-      fullName: profile?.full_name || profile?.email || "Unnamed Member",
-      email: profile?.email || "",
-      phone: profile?.phone ?? null,
-      role: row.role as MemberRole,
-      status: row.status as MemberStatus,
-      joinedMonth: row.joined_month,
-      invitedAt: row.invited_at,
-    };
-  });
+  if (error) {
+    throw new Error(`Failed to load members: ${error.message}`);
+  }
+
+  const rolePriority: Record<MemberRole, number> = {
+    SUPER_ADMIN: 0,
+    ADMIN: 1,
+    MEMBER: 2,
+  };
+
+  const members: MemberListItem[] = (data ?? [])
+    .map((row) => {
+      const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+      return {
+        id: row.id,
+        userId: row.user_id,
+        fullName:
+          profile?.full_name || profile?.username || profile?.email || "Unnamed Member",
+        email: profile?.email || "",
+        username: profile?.username ?? null,
+        phone: profile?.phone ?? null,
+        role: row.role as MemberRole,
+        status: row.status as MemberStatus,
+        joinedMonth: row.joined_month,
+        invitedAt: row.invited_at,
+      };
+    })
+    .sort((a, b) => rolePriority[a.role] - rolePriority[b.role]);
 
   const today = getDhakaToday();
   const defaultJoinedMonth = getMonthStartIsoDate(today.year, today.month);
+  const isSuperAdmin = ctx.role === "SUPER_ADMIN";
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Member Management
+          {isSuperAdmin ? "Member Management" : "Member Directory"}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Invite new members and manage active or inactive society memberships.
+          {isSuperAdmin
+            ? "Create accounts with username & password, send email invitations, and manage roles or active status."
+            : "View society members and their current roles and statuses."}
         </p>
       </div>
 
       <MembersManager
         members={members}
         currentUserId={ctx.userId}
+        isSuperAdmin={isSuperAdmin}
         defaultJoinedMonth={defaultJoinedMonth}
       />
     </div>

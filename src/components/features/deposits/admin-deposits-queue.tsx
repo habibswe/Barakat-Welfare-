@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Eye, X } from "lucide-react";
+import { Eye, Search, X } from "lucide-react";
 import {
   approveDepositAction,
   rejectDepositAction,
@@ -13,10 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FieldWrapper, Textarea } from "@/components/ui/input";
+import { FieldWrapper, Input, Textarea } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination";
 import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate, formatMonthShort } from "@/lib/finance/dates";
 import { formatBdt } from "@/lib/finance/money";
+import { slicePage } from "@/lib/pagination";
 import type { DepositSummaryItem } from "@/lib/queries/financial";
 
 interface ProofPreviewState {
@@ -35,6 +37,9 @@ export function AdminDepositsQueue({
 }) {
   const router = useRouter();
   const [filter, setFilter] = React.useState<"PENDING" | "ALL">("PENDING");
+  const [search, setSearch] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const pageSize = 15;
   const [actionAlert, setActionAlert] = React.useState<{
     tone: "success" | "error";
     text: string;
@@ -51,12 +56,24 @@ export function AdminDepositsQueue({
   const [proofPreview, setProofPreview] =
     React.useState<ProofPreviewState | null>(null);
 
-  const displayed = React.useMemo(() => {
-    if (filter === "PENDING") {
-      return deposits.filter((d) => d.status === "PENDING");
-    }
-    return deposits;
-  }, [deposits, filter]);
+  const filteredDeposits = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return deposits.filter((d) => {
+      if (filter === "PENDING" && d.status !== "PENDING") return false;
+      if (!q) return true;
+      return (
+        d.memberName.toLowerCase().includes(q) ||
+        d.bankReference.toLowerCase().includes(q) ||
+        d.memberEmail.toLowerCase().includes(q)
+      );
+    });
+  }, [deposits, filter, search]);
+
+  const paged = React.useMemo(
+    () => slicePage(filteredDeposits, page, pageSize),
+    [filteredDeposits, page]
+  );
+  const displayed = paged.items;
 
   const pendingCount = deposits.filter((d) => d.status === "PENDING").length;
 
@@ -154,21 +171,42 @@ export function AdminDepositsQueue({
               deposits.
             </CardDescription>
           </div>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant={filter === "PENDING" ? "primary" : "secondary"}
-              onClick={() => setFilter("PENDING")}
-            >
-              Pending ({pendingCount})
-            </Button>
-            <Button
-              size="sm"
-              variant={filter === "ALL" ? "primary" : "secondary"}
-              onClick={() => setFilter("ALL")}
-            >
-              All ({deposits.length})
-            </Button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search member or ref..."
+                className="h-9 pl-8 sm:w-52"
+                aria-label="Search deposits"
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant={filter === "PENDING" ? "primary" : "secondary"}
+                onClick={() => {
+                  setFilter("PENDING");
+                  setPage(1);
+                }}
+              >
+                Pending ({pendingCount})
+              </Button>
+              <Button
+                size="sm"
+                variant={filter === "ALL" ? "primary" : "secondary"}
+                onClick={() => {
+                  setFilter("ALL");
+                  setPage(1);
+                }}
+              >
+                All ({deposits.length})
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -184,43 +222,41 @@ export function AdminDepositsQueue({
               />
             </div>
           ) : (
-            <TableContainer>
-              <thead>
-                <tr>
-                  <Th>Member</Th>
-                  <Th>Date & Ref</Th>
-                  <Th className="text-right">Amount</Th>
-                  <Th>Intended Months</Th>
-                  <Th>Proof</Th>
-                  <Th>Status</Th>
-                  <Th className="text-right">Actions</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
+            <>
+              <div className="divide-y divide-slate-200 sm:hidden">
                 {displayed.map((d) => {
                   const isOwnSubmission = d.submittedBy === currentUserId;
                   return (
-                    <tr key={d.id}>
-                      <Td>
-                        <div className="font-medium text-slate-900">
-                          {d.memberName}
+                    <div key={d.id} className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-slate-900">
+                            {d.memberName}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {formatDhakaDate(d.depositDate)} ·{" "}
+                            <span className="font-mono">{d.bankReference}</span>
+                          </p>
                         </div>
-                        <div className="text-xs text-slate-500">
-                          {d.memberEmail}
+                        <div className="text-right">
+                          <p className="font-semibold text-slate-900 tabular-nums">
+                            {formatBdt(d.amountPoisha)}
+                          </p>
+                          <Badge
+                            tone={
+                              d.status === "APPROVED"
+                                ? "success"
+                                : d.status === "REJECTED"
+                                ? "danger"
+                                : "warning"
+                            }
+                          >
+                            {d.status}
+                          </Badge>
                         </div>
-                      </Td>
-                      <Td>
-                        <div className="whitespace-nowrap">
-                          {formatDhakaDate(d.depositDate)}
-                        </div>
-                        <div className="font-mono text-xs text-slate-500">
-                          {d.bankReference}
-                        </div>
-                      </Td>
-                      <Td className="text-right font-semibold tabular-nums">
-                        {formatBdt(d.amountPoisha)}
-                      </Td>
-                      <Td className="text-xs text-slate-600">
+                      </div>
+
+                      <p className="text-xs text-slate-600">
                         {d.requestedAllocations.length === 0
                           ? "Unallocated credit"
                           : d.requestedAllocations
@@ -229,8 +265,9 @@ export function AdminDepositsQueue({
                                   `${formatMonthShort(a.year, a.month)}: ৳${a.amount}`
                               )
                               .join(", ")}
-                      </Td>
-                      <Td>
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         {d.hasProof ? (
                           <Button
                             size="sm"
@@ -242,30 +279,16 @@ export function AdminDepositsQueue({
                             View Slip
                           </Button>
                         ) : (
-                          <span className="text-xs text-slate-400">None</span>
+                          <span className="text-xs text-slate-400">No slip</span>
                         )}
-                      </Td>
-                      <Td>
-                        <Badge
-                          tone={
-                            d.status === "APPROVED"
-                              ? "success"
-                              : d.status === "REJECTED"
-                              ? "danger"
-                              : "warning"
-                          }
-                        >
-                          {d.status}
-                        </Badge>
-                      </Td>
-                      <Td className="text-right">
+
                         {d.status === "PENDING" ? (
                           isOwnSubmission ? (
                             <span className="text-xs text-amber-700">
                               Other admin must review
                             </span>
                           ) : (
-                            <div className="flex justify-end gap-2">
+                            <div className="flex gap-2">
                               <Button
                                 size="sm"
                                 variant="primary"
@@ -290,12 +313,135 @@ export function AdminDepositsQueue({
                             {d.reviewedByName ?? "Reviewed"}
                           </span>
                         )}
-                      </Td>
-                    </tr>
+                      </div>
+                    </div>
                   );
                 })}
-              </tbody>
-            </TableContainer>
+              </div>
+
+              <div className="hidden sm:block">
+                <TableContainer>
+                  <thead>
+                    <tr>
+                      <Th>Member</Th>
+                      <Th>Date &amp; Ref</Th>
+                      <Th className="text-right">Amount</Th>
+                      <Th>Intended Months</Th>
+                      <Th>Proof</Th>
+                      <Th>Status</Th>
+                      <Th className="text-right">Actions</Th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {displayed.map((d) => {
+                      const isOwnSubmission = d.submittedBy === currentUserId;
+                      return (
+                        <tr key={d.id}>
+                          <Td>
+                            <div className="font-medium text-slate-900">
+                              {d.memberName}
+                            </div>
+                            <div className="text-xs text-slate-500">
+                              {d.memberEmail.endsWith("@member.barakat.local")
+                                ? "Username login"
+                                : d.memberEmail}
+                            </div>
+                          </Td>
+                          <Td>
+                            <div className="whitespace-nowrap">
+                              {formatDhakaDate(d.depositDate)}
+                            </div>
+                            <div className="font-mono text-xs text-slate-500">
+                              {d.bankReference}
+                            </div>
+                          </Td>
+                          <Td className="text-right font-semibold tabular-nums">
+                            {formatBdt(d.amountPoisha)}
+                          </Td>
+                          <Td className="text-xs text-slate-600">
+                            {d.requestedAllocations.length === 0
+                              ? "Unallocated credit"
+                              : d.requestedAllocations
+                                  .map(
+                                    (a) =>
+                                      `${formatMonthShort(a.year, a.month)}: ৳${a.amount}`
+                                  )
+                                  .join(", ")}
+                          </Td>
+                          <Td>
+                            {d.hasProof ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                isLoading={proofLoadingId === d.id}
+                                onClick={() => handleViewProof(d.id)}
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                View Slip
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-slate-400">None</span>
+                            )}
+                          </Td>
+                          <Td>
+                            <Badge
+                              tone={
+                                d.status === "APPROVED"
+                                  ? "success"
+                                  : d.status === "REJECTED"
+                                  ? "danger"
+                                  : "warning"
+                              }
+                            >
+                              {d.status}
+                            </Badge>
+                          </Td>
+                          <Td className="text-right">
+                            {d.status === "PENDING" ? (
+                              isOwnSubmission ? (
+                                <span className="text-xs text-amber-700">
+                                  Other admin must review
+                                </span>
+                              ) : (
+                                <div className="flex justify-end gap-2">
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    onClick={() => setApproveTarget(d)}
+                                  >
+                                    Approve
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="danger"
+                                    onClick={() => {
+                                      setRejectionReason("");
+                                      setRejectTarget(d);
+                                    }}
+                                  >
+                                    Reject
+                                  </Button>
+                                </div>
+                              )
+                            ) : (
+                              <span className="text-xs text-slate-500">
+                                {d.reviewedByName ?? "Reviewed"}
+                              </span>
+                            )}
+                          </Td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </TableContainer>
+              </div>
+              <PaginationControls
+                page={paged.page}
+                pageSize={pageSize}
+                totalCount={paged.totalCount}
+                onPageChange={setPage}
+              />
+            </>
           )}
         </CardContent>
       </Card>

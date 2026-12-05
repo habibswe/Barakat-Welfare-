@@ -1,7 +1,46 @@
 import { z } from "zod";
 
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^[a-z0-9_.-]{3,32}$/,
+    "Username must be 3-32 characters using letters, numbers, '.', '_' or '-'"
+  );
+
 export const inviteMemberSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Full name must be at least 2 characters")
+    .max(100, "Full name is too long"),
+  phone: z
+    .string()
+    .trim()
+    .max(30, "Phone number is too long")
+    .optional()
+    .or(z.literal("")),
+  role: z.enum(["MEMBER", "ADMIN"]),
+  joinedMonth: z
+    .string()
+    .regex(/^\d{4}-\d{2}-01$/, "Select a valid starting month"),
+});
+
+export const createDirectMemberSchema = z.object({
+  username: usernameSchema,
+  password: z
+    .string()
+    .min(6, "Password must be at least 6 characters")
+    .max(128, "Password is too long"),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Enter a valid email address")
+    .optional()
+    .or(z.literal("")),
   fullName: z
     .string()
     .trim()
@@ -36,6 +75,19 @@ export const updateProfileSchema = z.object({
 export const updateMemberStatusSchema = z.object({
   memberId: z.string().uuid("Invalid member ID"),
   newStatus: z.enum(["ACTIVE", "INACTIVE"]),
+});
+
+export const updateMemberRoleSchema = z.object({
+  memberId: z.string().uuid("Invalid member ID"),
+  newRole: z.enum(["ADMIN", "MEMBER"]),
+});
+
+export const adminResetPasswordSchema = z.object({
+  memberId: z.string().uuid("Invalid member ID"),
+  newPassword: z
+    .string()
+    .min(6, "Password must be at least 6 characters")
+    .max(128, "Password is too long"),
 });
 
 export const updateGroupSettingsSchema = z.object({

@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { MemberRole, MemberStatus } from "@/types/domain";
+import { isAdminRole, type MemberRole, type MemberStatus } from "@/types/domain";
 
 export interface AuthContext {
   userId: string;
   email: string;
+  username: string | null;
   fullName: string;
   phone: string | null;
   groupId: string;
@@ -46,6 +47,7 @@ export async function getAuthContext(): Promise<AuthContext | null> {
       profiles!group_members_user_id_fkey!inner (
         id,
         email,
+        username,
         full_name,
         phone
       )
@@ -86,7 +88,8 @@ export async function getAuthContext(): Promise<AuthContext | null> {
   return {
     userId: user.id,
     email: profileData.email,
-    fullName: profileData.full_name || profileData.email,
+    username: profileData.username ?? null,
+    fullName: profileData.full_name || profileData.username || profileData.email,
     phone: profileData.phone,
     groupId: groupData.id,
     groupName: groupData.name,
@@ -109,8 +112,16 @@ export async function requireMemberContext(): Promise<AuthContext> {
 
 export async function requireAdminContext(): Promise<AuthContext> {
   const ctx = await requireMemberContext();
-  if (ctx.role !== "ADMIN") {
+  if (!isAdminRole(ctx.role)) {
     redirect("/dashboard");
+  }
+  return ctx;
+}
+
+export async function requireSuperAdminContext(): Promise<AuthContext> {
+  const ctx = await requireMemberContext();
+  if (ctx.role !== "SUPER_ADMIN") {
+    redirect(ctx.role === "ADMIN" ? "/admin/dashboard" : "/dashboard");
   }
   return ctx;
 }
@@ -147,11 +158,30 @@ export async function requireAdminApiContext(): Promise<
   if (result.errorResponse) {
     return result;
   }
-  if (result.ctx.role !== "ADMIN") {
+  if (!isAdminRole(result.ctx.role)) {
     return {
       ctx: null,
       errorResponse: NextResponse.json(
         { error: "Administrator privileges required" },
+        { status: 403 }
+      ),
+    };
+  }
+  return result;
+}
+
+export async function requireSuperAdminApiContext(): Promise<
+  { ctx: AuthContext; errorResponse: null } | { ctx: null; errorResponse: NextResponse }
+> {
+  const result = await requireMemberApiContext();
+  if (result.errorResponse) {
+    return result;
+  }
+  if (result.ctx.role !== "SUPER_ADMIN") {
+    return {
+      ctx: null,
+      errorResponse: NextResponse.json(
+        { error: "Super Administrator privileges required" },
         { status: 403 }
       ),
     };

@@ -2,21 +2,25 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, UploadCloud } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FieldWrapper, Input, Select, Textarea } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination";
 import { TableContainer, Td, Th } from "@/components/ui/table";
-import { formatDhakaDate, formatMonthLabel } from "@/lib/finance/dates";
+import { formatDhakaDate, formatMonthLabel, formatMonthShort } from "@/lib/finance/dates";
 import {
   formatBdt,
   parseBdtToPoisha,
+  poishaToDecimalString,
   sumPoisha,
 } from "@/lib/finance/money";
+import { slicePage } from "@/lib/pagination";
 import type { DepositSummaryItem } from "@/lib/queries/financial";
+import type { ContributionDerivedStatus } from "@/types/domain";
 
 interface AllocationRow {
   key: string;
@@ -25,25 +29,33 @@ interface AllocationRow {
   amount: string;
 }
 
+export interface UnpaidMonthOption {
+  year: number;
+  month: number;
+  remainingPoisha: number;
+  derivedStatus: ContributionDerivedStatus;
+}
+
 export function SubmitDepositView({
   defaultDate,
   defaultYear,
   defaultMonth,
   monthlyExpectedBdt,
   ownDeposits,
+  unpaidMonths = [],
 }: {
   defaultDate: string;
   defaultYear: number;
   defaultMonth: number;
   monthlyExpectedBdt: string;
   ownDeposits: DepositSummaryItem[];
+  unpaidMonths?: UnpaidMonthOption[];
 }) {
   const router = useRouter();
   const [amount, setAmount] = React.useState(monthlyExpectedBdt);
   const [depositDate, setDepositDate] = React.useState(defaultDate);
   const [bankReference, setBankReference] = React.useState("");
   const [note, setNote] = React.useState("");
-  const [file, setFile] = React.useState<File | null>(null);
   const [allocations, setAllocations] = React.useState<AllocationRow[]>([
     {
       key: "row-1",
@@ -56,8 +68,13 @@ export function SubmitDepositView({
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const [historyPage, setHistoryPage] = React.useState(1);
+  const historyPageSize = 10;
 
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const pagedHistory = React.useMemo(
+    () => slicePage(ownDeposits, historyPage, historyPageSize),
+    [ownDeposits, historyPage]
+  );
 
   const allocationSummary = React.useMemo(() => {
     try {
@@ -103,15 +120,24 @@ export function SubmitDepositView({
     setAllocations((prev) => prev.filter((item) => item.key !== key));
   }
 
+  function fillUnpaidMonths() {
+    if (unpaidMonths.length === 0) return;
+    const totalUnpaid = sumPoisha(unpaidMonths.map((m) => m.remainingPoisha));
+    setAmount(poishaToDecimalString(totalUnpaid));
+    setAllocations(
+      unpaidMonths.map((m, idx) => ({
+        key: `unpaid-${m.year}-${m.month}-${idx}`,
+        year: m.year,
+        month: m.month,
+        amount: poishaToDecimalString(m.remainingPoisha),
+      }))
+    );
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
-
-    if (!file) {
-      setError("Please attach your bank deposit slip or payment proof.");
-      return;
-    }
 
     if (!allocationSummary.valid) {
       setError("Check the deposit and allocation BDT amounts.");
@@ -140,7 +166,6 @@ export function SubmitDepositView({
           }))
         )
       );
-      formData.set("proof", file);
 
       const response = await fetch("/api/deposits", {
         method: "POST",
@@ -154,14 +179,10 @@ export function SubmitDepositView({
       }
 
       setSuccess(
-        "Deposit submitted and marked as PENDING. An administrator will verify your slip."
+        "Deposit submitted and marked as PENDING. An administrator will verify and approve it."
       );
       setBankReference("");
       setNote("");
-      setFile(null);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
       router.refresh();
     } catch {
       setError("Network error while submitting deposit. Please try again.");
@@ -178,8 +199,8 @@ export function SubmitDepositView({
         <CardHeader>
           <CardTitle>New Deposit Submission</CardTitle>
           <CardDescription>
-            Submit your bank deposit details and proof slip. Funds only count
-            toward the verified balance after administrator approval.
+            Submit your bank deposit details. Funds only count toward the
+            verified balance after administrator approval.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -240,16 +261,46 @@ export function SubmitDepositView({
                     approved.
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={addAllocationRow}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add month
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {unpaidMonths.length > 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={fillUnpaidMonths}
+                    >
+                      Fill unpaid ({unpaidMonths.length})
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={addAllocationRow}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add month
+                  </Button>
+                </div>
               </div>
+
+              {unpaidMonths.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {unpaidMonths.map((m) => (
+                    <span
+                      key={`${m.year}-${m.month}`}
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                        m.derivedStatus === "OVERDUE"
+                          ? "bg-rose-100 text-rose-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {formatMonthShort(m.year, m.month)}:{" "}
+                      {formatBdt(m.remainingPoisha)}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
 
               {allocations.length === 0 ? (
                 <p className="text-xs text-slate-500">
@@ -379,26 +430,6 @@ export function SubmitDepositView({
               />
             </FieldWrapper>
 
-            <FieldWrapper
-              id="deposit-proof"
-              label="Deposit Slip / Payment Proof"
-              hint="Accepted: JPG, PNG, WebP, or PDF (max 5 MB). Only administrators can view uploaded proof files."
-              required
-            >
-              <div className="flex items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3">
-                <UploadCloud className="h-5 w-5 shrink-0 text-slate-400" />
-                <input
-                  ref={fileInputRef}
-                  id="deposit-proof"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                  className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-emerald-800 hover:file:bg-emerald-100"
-                  required
-                />
-              </div>
-            </FieldWrapper>
-
             <div className="flex justify-end">
               <Button type="submit" isLoading={submitting}>
                 Submit Deposit for Approval
@@ -412,8 +443,7 @@ export function SubmitDepositView({
         <CardHeader>
           <CardTitle>Your Deposit Submissions</CardTitle>
           <CardDescription>
-            Track approval status for your deposits. Proof slips remain private
-            to administrators after upload.
+            Track approval status for your deposits.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
@@ -425,37 +455,20 @@ export function SubmitDepositView({
               />
             </div>
           ) : (
-            <TableContainer>
-              <thead>
-                <tr>
-                  <Th>Date</Th>
-                  <Th>Reference</Th>
-                  <Th className="text-right">Amount</Th>
-                  <Th className="text-right">Allocated</Th>
-                  <Th>Status</Th>
-                  <Th>Review Details</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {ownDeposits.map((d) => (
-                  <tr key={d.id}>
-                    <Td className="whitespace-nowrap">
-                      {formatDhakaDate(d.depositDate)}
-                    </Td>
-                    <Td className="font-mono text-xs text-slate-700">
-                      {d.bankReference}
-                    </Td>
-                    <Td className="text-right font-medium tabular-nums">
-                      {formatBdt(d.amountPoisha)}
-                    </Td>
-                    <Td className="text-right tabular-nums text-slate-600">
-                      {d.status === "APPROVED"
-                        ? `${formatBdt(d.allocatedPoisha)} (${formatBdt(
-                            d.unallocatedPoisha
-                          )} credit)`
-                        : "—"}
-                    </Td>
-                    <Td>
+            <>
+              <div className="divide-y divide-slate-200 sm:hidden">
+                {pagedHistory.items.map((d) => (
+                  <div key={d.id} className="space-y-2 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-slate-900 tabular-nums">
+                          {formatBdt(d.amountPoisha)}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {formatDhakaDate(d.depositDate)} ·{" "}
+                          <span className="font-mono">{d.bankReference}</span>
+                        </p>
+                      </div>
                       <Badge
                         tone={
                           d.status === "APPROVED"
@@ -467,18 +480,80 @@ export function SubmitDepositView({
                       >
                         {d.status}
                       </Badge>
-                    </Td>
-                    <Td className="text-xs text-slate-500">
+                    </div>
+                    <p className="text-xs text-slate-600">
                       {d.status === "REJECTED"
-                        ? d.rejectionReason || "Rejected by administrator"
+                        ? `Reason: ${d.rejectionReason || "Rejected by administrator"}`
                         : d.status === "APPROVED"
-                        ? `Approved by ${d.reviewedByName ?? "Admin"}`
-                        : "Awaiting admin review"}
-                    </Td>
-                  </tr>
+                        ? `Approved by ${d.reviewedByName ?? "Admin"} · Allocated ${formatBdt(d.allocatedPoisha)}`
+                        : "Awaiting admin review (not yet in society balance)"}
+                    </p>
+                  </div>
                 ))}
-              </tbody>
-            </TableContainer>
+              </div>
+              <div className="hidden sm:block">
+                <TableContainer>
+                  <thead>
+                    <tr>
+                      <Th>Date</Th>
+                      <Th>Reference</Th>
+                      <Th className="text-right">Amount</Th>
+                      <Th className="text-right">Allocated</Th>
+                      <Th>Status</Th>
+                      <Th>Review Details</Th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {pagedHistory.items.map((d) => (
+                      <tr key={d.id}>
+                        <Td className="whitespace-nowrap">
+                          {formatDhakaDate(d.depositDate)}
+                        </Td>
+                        <Td className="font-mono text-xs text-slate-700">
+                          {d.bankReference}
+                        </Td>
+                        <Td className="text-right font-medium tabular-nums">
+                          {formatBdt(d.amountPoisha)}
+                        </Td>
+                        <Td className="text-right text-slate-600 tabular-nums">
+                          {d.status === "APPROVED"
+                            ? `${formatBdt(d.allocatedPoisha)} (${formatBdt(
+                                d.unallocatedPoisha
+                              )} credit)`
+                            : "—"}
+                        </Td>
+                        <Td>
+                          <Badge
+                            tone={
+                              d.status === "APPROVED"
+                                ? "success"
+                                : d.status === "REJECTED"
+                                ? "danger"
+                                : "warning"
+                            }
+                          >
+                            {d.status}
+                          </Badge>
+                        </Td>
+                        <Td className="text-xs text-slate-500">
+                          {d.status === "REJECTED"
+                            ? d.rejectionReason || "Rejected by administrator"
+                            : d.status === "APPROVED"
+                            ? `Approved by ${d.reviewedByName ?? "Admin"}`
+                            : "Awaiting admin review"}
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableContainer>
+              </div>
+              <PaginationControls
+                page={pagedHistory.page}
+                pageSize={historyPageSize}
+                totalCount={pagedHistory.totalCount}
+                onPageChange={setHistoryPage}
+              />
+            </>
           )}
         </CardContent>
       </Card>

@@ -22,6 +22,7 @@ export default async function ProfilePage() {
 
       <ProfileForm
         email={ctx.email}
+        username={ctx.username}
         initialFullName={ctx.fullName}
         initialPhone={ctx.phone}
         role={ctx.role}

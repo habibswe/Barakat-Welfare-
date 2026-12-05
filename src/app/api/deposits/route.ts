@@ -146,37 +146,36 @@ export async function POST(request: Request) {
   }
 
   const file = formData.get("proof");
-  if (!(file instanceof File) || file.size === 0) {
-    return NextResponse.json(
-      { error: "Deposit slip / payment proof file is required" },
-      { status: 400 }
-    );
-  }
+  const hasFile = file instanceof File && file.size > 0;
+  let storagePath: string | null = null;
+  let fileBuffer: Buffer | null = null;
 
-  if (file.size > MAX_PROOF_FILE_BYTES) {
-    return NextResponse.json(
-      { error: "Payment proof file must be 5 MB or smaller" },
-      { status: 400 }
-    );
-  }
+  if (hasFile) {
+    if (file.size > MAX_PROOF_FILE_BYTES) {
+      return NextResponse.json(
+        { error: "Payment proof file must be 5 MB or smaller" },
+        { status: 400 }
+      );
+    }
 
-  if (
-    !ALLOWED_PROOF_MIME_TYPES.includes(
-      file.type as (typeof ALLOWED_PROOF_MIME_TYPES)[number]
-    )
-  ) {
-    return NextResponse.json(
-      { error: "Allowed proof formats: JPG, PNG, WebP, or PDF" },
-      { status: 400 }
-    );
-  }
+    if (
+      !ALLOWED_PROOF_MIME_TYPES.includes(
+        file.type as (typeof ALLOWED_PROOF_MIME_TYPES)[number]
+      )
+    ) {
+      return NextResponse.json(
+        { error: "Allowed proof formats: JPG, PNG, WebP, or PDF" },
+        { status: 400 }
+      );
+    }
 
-  const fileBuffer = Buffer.from(await file.arrayBuffer());
-  if (!hasValidMagicBytes(fileBuffer, file.type)) {
-    return NextResponse.json(
-      { error: "Uploaded file contents do not match the declared file format" },
-      { status: 400 }
-    );
+    fileBuffer = Buffer.from(await file.arrayBuffer());
+    if (!hasValidMagicBytes(fileBuffer, file.type)) {
+      return NextResponse.json(
+        { error: "Uploaded file contents do not match the declared file format" },
+        { status: 400 }
+      );
+    }
   }
 
   const supabase = await createSupabaseServerClient();
@@ -198,21 +197,23 @@ export async function POST(request: Request) {
     );
   }
 
-  const ext = MIME_TO_EXT[file.type] ?? "bin";
-  const storagePath = `${ctx.groupId}/${ctx.userId}/${crypto.randomUUID()}.${ext}`;
+  if (hasFile && fileBuffer) {
+    const ext = MIME_TO_EXT[file.type] ?? "bin";
+    storagePath = `${ctx.groupId}/${ctx.userId}/${crypto.randomUUID()}.${ext}`;
 
-  const { error: uploadError } = await supabase.storage
-    .from("payment-proofs")
-    .upload(storagePath, fileBuffer, {
-      contentType: file.type,
-      upsert: false,
-    });
+    const { error: uploadError } = await supabase.storage
+      .from("payment-proofs")
+      .upload(storagePath, fileBuffer, {
+        contentType: file.type,
+        upsert: false,
+      });
 
-  if (uploadError) {
-    return NextResponse.json(
-      { error: `Failed to upload payment proof: ${uploadError.message}` },
-      { status: 500 }
-    );
+    if (uploadError) {
+      return NextResponse.json(
+        { error: `Failed to upload payment proof: ${uploadError.message}` },
+        { status: 500 }
+      );
+    }
   }
 
   const { data: depositId, error: rpcError } = await supabase.rpc("submit_deposit", {
@@ -223,18 +224,20 @@ export async function POST(request: Request) {
     p_note: parsed.data.note ?? null,
     p_requested_allocations: normalizedAllocations,
     p_storage_path: storagePath,
-    p_original_filename: file.name.slice(0, 180),
-    p_mime_type: file.type,
-    p_file_size_bytes: file.size,
+    p_original_filename: hasFile ? file.name.slice(0, 180) : null,
+    p_mime_type: hasFile ? file.type : null,
+    p_file_size_bytes: hasFile ? file.size : null,
   });
 
   if (rpcError) {
     // Clean up orphaned private storage object if transactional DB insert failed
-    try {
-      const adminClient = createSupabaseAdminClient();
-      await adminClient.storage.from("payment-proofs").remove([storagePath]);
-    } catch {
-      // Non-fatal cleanup fallback; private object remains inaccessible to members
+    if (storagePath) {
+      try {
+        const adminClient = createSupabaseAdminClient();
+        await adminClient.storage.from("payment-proofs").remove([storagePath]);
+      } catch {
+        // Non-fatal cleanup fallback; private object remains inaccessible to members
+      }
     }
     const isDuplicate =
       rpcError.message.toLowerCase().includes("duplicate") ||

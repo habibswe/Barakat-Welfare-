@@ -1,0 +1,38 @@
+name: Supabase Keepalive
+
+on:
+  schedule:
+    # Runs every 3 days at 07:00 UTC to keep free-tier Supabase from pausing after 7 days
+    - cron: "0 7 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    name: Ping Health Endpoint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping app /api/health or Supabase REST endpoint
+        env:
+          KEEPALIVE_URL: ${{ secrets.KEEPALIVE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          if [ -n "$KEEPALIVE_URL" ]; then
+            echo "Pinging KEEPALIVE_URL..."
+            if [ -n "$CRON_SECRET" ]; then
+              curl -fsS -H "Authorization: Bearer $CRON_SECRET" "$KEEPALIVE_URL"
+            else
+              curl -fsS "$KEEPALIVE_URL"
+            fi
+            echo ""
+          elif [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SECRET_KEY" ]; then
+            echo "Pinging Supabase REST directly..."
+            curl -fsS \
+              -H "apikey: $SUPABASE_SECRET_KEY" \
+              -H "Authorization: Bearer $SUPABASE_SECRET_KEY" \
+              -I "$SUPABASE_URL/rest/v1/groups?select=id&limit=1"
+          else
+            echo "::warning::Neither KEEPALIVE_URL nor Supabase secrets are configured in GitHub Actions Secrets. Add KEEPALIVE_URL (e.g. https://your-app.vercel.app/api/health) in Repo Settings -> Secrets."
+          fi

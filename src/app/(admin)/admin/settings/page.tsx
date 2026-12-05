@@ -11,11 +11,17 @@ export default async function AdminSettingsPage() {
   const ctx = await requireAdminContext();
   const supabase = await createSupabaseServerClient();
 
-  const { data: group } = await supabase
+  const { data: group, error } = await supabase
     .from("groups")
     .select("name, monthly_contribution_amount, currency, timezone")
     .eq("id", ctx.groupId)
     .single();
+
+  if (error) {
+    throw new Error(`Failed to load society settings: ${error.message}`);
+  }
+
+  const canEdit = ctx.role === "SUPER_ADMIN";
 
   return (
     <div className="space-y-6">
@@ -24,7 +30,9 @@ export default async function AdminSettingsPage() {
           Settings
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Configure society-wide financial parameters.
+          {canEdit
+            ? "Configure society-wide financial parameters."
+            : "View society-wide financial parameters (Super Admin only for changes)."}
         </p>
       </div>
 
@@ -33,6 +41,7 @@ export default async function AdminSettingsPage() {
         initialMonthlyAmount={String(group?.monthly_contribution_amount ?? "5000.00")}
         currency={group?.currency ?? "BDT"}
         timezone={group?.timezone ?? "Asia/Dhaka"}
+        canEdit={canEdit}
       />
     </div>
   );

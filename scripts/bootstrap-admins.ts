@@ -83,7 +83,7 @@ async function main() {
     .from("group_members")
     .select("id", { count: "exact", head: true })
     .eq("group_id", group.id)
-    .eq("role", "ADMIN");
+    .in("role", ["SUPER_ADMIN", "ADMIN"]);
 
   if (countError) {
     throw new Error(`Failed to check existing admins: ${countError.message}`);
@@ -101,8 +101,9 @@ async function main() {
   }).format(new Date());
   const joinedMonth = `${nowDhakaMonth}-01`;
 
-  for (const admin of adminInputs) {
+  for (const [index, admin] of adminInputs.entries()) {
     const email = admin.email!;
+    const assignedRole = index === 0 ? "SUPER_ADMIN" : "ADMIN";
     let userId: string | null = null;
     let status: "ACTIVE" | "INVITED" = "INVITED";
 
@@ -139,7 +140,7 @@ async function main() {
         {
           group_id: group.id,
           user_id: userId,
-          role: "ADMIN",
+          role: assignedRole,
           status,
           joined_month: joinedMonth,
           activated_at: status === "ACTIVE" ? new Date().toISOString() : null,
@@ -150,7 +151,7 @@ async function main() {
       .single();
 
     if (memberErr || !memberRow) {
-      throw new Error(`Failed assigning ADMIN role to ${email}: ${memberErr?.message}`);
+      throw new Error(`Failed assigning ${assignedRole} role to ${email}: ${memberErr?.message}`);
     }
 
     await supabase.from("audit_logs").insert({
@@ -159,7 +160,7 @@ async function main() {
       action: "ADMIN_BOOTSTRAPPED",
       entity_type: "group_members",
       entity_id: memberRow.id,
-      metadata: { role: "ADMIN", mode: admin.password ? "password" : "invite" },
+      metadata: { role: assignedRole, mode: admin.password ? "password" : "invite" },
     });
 
     console.log(`Provisioned admin (${status}): ${email}`);

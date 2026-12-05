@@ -1,14 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdminContext, requireMemberContext } from "@/lib/auth/guards";
+import { requireMemberContext, requireSuperAdminContext } from "@/lib/auth/guards";
 import { getAppOrigin } from "@/lib/env";
 import { parseBdtToPoisha, poishaToDecimalString } from "@/lib/finance/money";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  adminResetPasswordSchema,
+  createDirectMemberSchema,
   inviteMemberSchema,
   updateGroupSettingsSchema,
+  updateMemberRoleSchema,
   updateMemberStatusSchema,
   updateProfileSchema,
 } from "@/lib/validation/member";
@@ -56,7 +59,7 @@ export async function inviteMemberAction(input: {
   role: "MEMBER" | "ADMIN";
   joinedMonth: string;
 }): Promise<ActionResult> {
-  const ctx = await requireAdminContext();
+  const ctx = await requireSuperAdminContext();
   const parsed = inviteMemberSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -68,7 +71,6 @@ export async function inviteMemberAction(input: {
   const supabase = await createSupabaseServerClient();
   const adminClient = createSupabaseAdminClient();
 
-  // Check if user already has a profile in this group
   const { data: existingProfile } = await adminClient
     .from("profiles")
     .select("id")
@@ -150,11 +152,195 @@ export async function inviteMemberAction(input: {
   };
 }
 
+export async function createDirectMemberAction(input: {
+  username: string;
+  password: string;
+  email?: string;
+  fullName: string;
+  phone?: string;
+  role: "MEMBER" | "ADMIN";
+  joinedMonth: string;
+}): Promise<ActionResult> {
+  const ctx = await requireSuperAdminContext();
+  const parsed = createDirectMemberSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Invalid account details",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const adminClient = createSupabaseAdminClient();
+
+  const { data: existingUsername } = await adminClient
+    .from("profiles")
+    .select("id")
+    .ilike("username", parsed.data.username)
+    .maybeSingle();
+
+  if (existingUsername) {
+    return {
+      ok: false,
+      message: `Username "${parsed.data.username}" is already taken.`,
+    };
+  }
+
+  const effectiveEmail =
+    parsed.data.email && parsed.data.email.length > 0
+      ? parsed.data.email
+      : `${parsed.data.username}@member.barakat.local`;
+
+  const { data: existingEmailProfile } = await adminClient
+    .from("profiles")
+    .select("id")
+    .ilike("email", effectiveEmail)
+    .maybeSingle();
+
+  if (existingEmailProfile) {
+    return {
+      ok: false,
+      message: `Email "${effectiveEmail}" is already registered.`,
+    };
+  }
+
+  const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
+    email: effectiveEmail,
+    password: parsed.data.password,
+    email_confirm: true,
+    user_metadata: {
+      full_name: parsed.data.fullName,
+      phone: parsed.data.phone || null,
+      username: parsed.data.username,
+    },
+  });
+
+  if (createErr || !created.user) {
+    return {
+      ok: false,
+      message: createErr?.message ?? "Failed to create member account",
+    };
+  }
+
+  const { data: insertedMember, error: memberInsertError } = await adminClient
+    .from("group_members")
+    .insert({
+      group_id: ctx.groupId,
+      user_id: created.user.id,
+      role: parsed.data.role,
+      status: "ACTIVE",
+      joined_month: parsed.data.joinedMonth,
+      invited_by: ctx.userId,
+      activated_at: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+
+  if (memberInsertError || !insertedMember) {
+    await adminClient.auth.admin.deleteUser(created.user.id).catch(() => undefined);
+    return {
+      ok: false,
+      message: memberInsertError?.message ?? "Failed to activate member in society",
+    };
+  }
+
+  await supabase.rpc("log_admin_audit_event", {
+    p_group_id: ctx.groupId,
+    p_action: "MEMBER_CREATED_DIRECT",
+    p_entity_type: "group_members",
+    p_entity_id: insertedMember.id,
+    p_metadata: {
+      username: parsed.data.username,
+      role: parsed.data.role,
+      joined_month: parsed.data.joinedMonth,
+      has_real_email: Boolean(parsed.data.email && parsed.data.email.length > 0),
+    },
+  });
+
+  revalidatePath("/admin/members");
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/dashboard");
+  return {
+    ok: true,
+    message: `Account created and activated for @${parsed.data.username}. They can sign in immediately.`,
+  };
+}
+
+export async function resendInviteAction(memberId: string): Promise<ActionResult> {
+  const ctx = await requireSuperAdminContext();
+  if (!memberId) {
+    return { ok: false, message: "Invalid member ID" };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const adminClient = createSupabaseAdminClient();
+
+  const { data: target } = await adminClient
+    .from("group_members")
+    .select(
+      `
+      id,
+      status,
+      profiles!group_members_user_id_fkey!inner (
+        email,
+        full_name,
+        phone
+      )
+    `
+    )
+    .eq("id", memberId)
+    .eq("group_id", ctx.groupId)
+    .maybeSingle();
+
+  if (!target) {
+    return { ok: false, message: "Member not found." };
+  }
+  if (target.status !== "INVITED") {
+    return { ok: false, message: "Only INVITED members can receive an invite resend." };
+  }
+
+  const profile = Array.isArray(target.profiles) ? target.profiles[0] : target.profiles;
+  const email = profile?.email;
+  if (!email || email.endsWith("@member.barakat.local")) {
+    return {
+      ok: false,
+      message: "This account has no real email address. Use Reset Password instead.",
+    };
+  }
+
+  const { error: inviteErr } = await adminClient.auth.admin.inviteUserByEmail(email, {
+    data: {
+      full_name: profile.full_name,
+      phone: profile.phone,
+    },
+    redirectTo: `${getAppOrigin()}/auth/callback?next=/reset-password`,
+  });
+
+  if (inviteErr) {
+    const { error: recoveryErr } = await adminClient.auth.resetPasswordForEmail(email, {
+      redirectTo: `${getAppOrigin()}/auth/callback?next=/reset-password`,
+    });
+    if (recoveryErr) {
+      return { ok: false, message: inviteErr.message };
+    }
+  }
+
+  await supabase.rpc("log_admin_audit_event", {
+    p_group_id: ctx.groupId,
+    p_action: "MEMBER_INVITE_RESENT",
+    p_entity_type: "group_members",
+    p_entity_id: target.id,
+    p_metadata: { email },
+  });
+
+  return { ok: true, message: `Invitation link sent again to ${email}.` };
+}
+
 export async function updateMemberStatusAction(input: {
   memberId: string;
   newStatus: "ACTIVE" | "INACTIVE";
 }): Promise<ActionResult> {
-  await requireAdminContext();
+  await requireSuperAdminContext();
   const parsed = updateMemberStatusSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -182,11 +368,92 @@ export async function updateMemberStatusAction(input: {
   };
 }
 
+export async function updateMemberRoleAction(input: {
+  memberId: string;
+  newRole: "ADMIN" | "MEMBER";
+}): Promise<ActionResult> {
+  await requireSuperAdminContext();
+  const parsed = updateMemberRoleSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Invalid role update request",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("update_member_role", {
+    p_member_id: parsed.data.memberId,
+    p_new_role: parsed.data.newRole,
+  });
+
+  if (error) {
+    return { ok: false, message: error.message };
+  }
+
+  revalidatePath("/admin/members");
+  revalidatePath("/admin/dashboard");
+  return {
+    ok: true,
+    message: `Role updated to ${parsed.data.newRole === "ADMIN" ? "Administration" : "Member"}.`,
+  };
+}
+
+export async function resetMemberPasswordAction(input: {
+  memberId: string;
+  newPassword: string;
+}): Promise<ActionResult> {
+  const ctx = await requireSuperAdminContext();
+  const parsed = adminResetPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Invalid password reset input",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const adminClient = createSupabaseAdminClient();
+
+  const { data: target } = await adminClient
+    .from("group_members")
+    .select("id, user_id, role")
+    .eq("id", parsed.data.memberId)
+    .eq("group_id", ctx.groupId)
+    .maybeSingle();
+
+  if (!target) {
+    return { ok: false, message: "Member not found." };
+  }
+
+  const { error: resetErr } = await adminClient.auth.admin.updateUserById(
+    target.user_id,
+    { password: parsed.data.newPassword }
+  );
+
+  if (resetErr) {
+    return { ok: false, message: resetErr.message };
+  }
+
+  await supabase.rpc("log_admin_audit_event", {
+    p_group_id: ctx.groupId,
+    p_action: "MEMBER_PASSWORD_RESET",
+    p_entity_type: "group_members",
+    p_entity_id: target.id,
+    p_metadata: { target_role: target.role },
+  });
+
+  return {
+    ok: true,
+    message: "Member password updated. Share the new password with them securely.",
+  };
+}
+
 export async function updateGroupSettingsAction(input: {
   name: string;
   monthlyContributionAmount: string;
 }): Promise<ActionResult> {
-  const ctx = await requireAdminContext();
+  const ctx = await requireSuperAdminContext();
   const parsed = updateGroupSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return {

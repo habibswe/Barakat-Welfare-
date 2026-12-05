@@ -8,6 +8,7 @@ import {
   getContributionsForGroup,
   getGroupFinancialSummary,
   getLedgerTransactions,
+  getMemberOwnDeposits,
 } from "@/lib/queries/financial";
 import { DashboardView } from "@/components/features/dashboard/dashboard-view";
 
@@ -20,18 +21,25 @@ export default async function MemberDashboardPage() {
   await ensureCurrentMonthContributions(ctx.groupId);
   const today = getDhakaToday();
 
-  const [summary, currentContributions, recentTransactions] = await Promise.all([
-    getGroupFinancialSummary(ctx.groupId),
-    getContributionsForGroup(ctx.groupId, {
-      year: today.year,
-      month: today.month,
-    }),
-    getLedgerTransactions(ctx.groupId, 8),
-  ]);
+  const [summary, allContributions, currentContributions, recentTransactions, ownDeposits] =
+    await Promise.all([
+      getGroupFinancialSummary(ctx.groupId),
+      getContributionsForGroup(ctx.groupId),
+      getContributionsForGroup(ctx.groupId, {
+        year: today.year,
+        month: today.month,
+      }),
+      getLedgerTransactions(ctx.groupId, 8),
+      getMemberOwnDeposits(ctx.groupId, ctx.memberId),
+    ]);
 
   if (!summary) {
     return null;
   }
+
+  const ownContributions = allContributions.filter(
+    (c) => c.memberId === ctx.memberId
+  );
 
   return (
     <div className="space-y-6">
@@ -47,7 +55,7 @@ export default async function MemberDashboardPage() {
         </div>
         <Link
           href="/submit-deposit"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800"
         >
           <PlusCircle className="h-4 w-4" />
           Submit Deposit
@@ -61,6 +69,8 @@ export default async function MemberDashboardPage() {
         currentMonth={today.month}
         currentMonthContributions={currentContributions}
         recentTransactions={recentTransactions}
+        ownContributions={ownContributions}
+        ownDeposits={ownDeposits}
       />
     </div>
   );

@@ -73,7 +73,7 @@ async function createAuthedClient(email: string): Promise<SupabaseClient> {
 
 async function loginInBrowser(page: Page, email: string) {
   await page.goto("/login");
-  await page.fill('input[name="email"]', email);
+  await page.fill('input[name="identifier"]', email);
   await page.fill('input[name="password"]', TEST_PASSWORD);
   await page.click('button[type="submit"]');
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
@@ -114,9 +114,9 @@ test.describe.serial("Barakat Welfare Society E2E & Security Suite", () => {
     await adminClient.from("expenses").delete().eq("group_id", groupId);
     await adminClient.from("contributions").delete().eq("group_id", groupId);
 
-    // Provision 2 admins and 2 members
-    const roleMap: Record<keyof typeof USERS, "ADMIN" | "MEMBER"> = {
-      admin1: "ADMIN",
+    // Provision 1 Super Admin, 1 Admin, and 2 members
+    const roleMap: Record<keyof typeof USERS, "SUPER_ADMIN" | "ADMIN" | "MEMBER"> = {
+      admin1: "SUPER_ADMIN",
       admin2: "ADMIN",
       member1: "MEMBER",
       member2: "MEMBER",
@@ -229,11 +229,6 @@ test.describe.serial("Barakat Welfare Society E2E & Security Suite", () => {
     await page.fill("#deposit-amount", "5000.00");
     await page.fill("#deposit-date", "2026-12-05");
     await page.fill("#deposit-bank-ref", ref);
-    await page.setInputFiles("#deposit-proof", {
-      name: "slip.png",
-      mimeType: "image/png",
-      buffer: VALID_PNG_BYTES,
-    });
     await page.click('button[type="submit"]');
 
     await expect(
@@ -277,16 +272,13 @@ test.describe.serial("Barakat Welfare Society E2E & Security Suite", () => {
     expect(memberSigned).toBeNull();
     expect(memberSignErr).not.toBeNull();
 
-    // Sign in as Admin 1 -> view slip & approve
+    // Sign in as Admin 1 -> approve
     await page.context().clearCookies();
     await loginInBrowser(page, USERS.admin1.email);
     await expect(page).toHaveURL(/\/admin\/dashboard/);
     await page.goto("/admin/deposits");
 
     await expect(page.getByText(ref)).toBeVisible();
-    await page.getByRole("button", { name: /View Slip/i }).first().click();
-    await expect(page.getByRole("dialog", { name: "Deposit Proof Viewer" })).toBeVisible();
-    await page.getByRole("button", { name: "Close", exact: true }).click();
 
     await page.getByRole("button", { name: "Approve" }).first().click();
     await page.getByRole("button", { name: "Approve & Credit Ledger" }).click();

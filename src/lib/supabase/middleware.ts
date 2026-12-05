@@ -13,15 +13,28 @@ function isPublicPath(pathname: string): boolean {
     return true;
   }
   return (
+    pathname === "/api/health" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js" ||
+    pathname === "/logo.png" ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
     pathname.startsWith("/icon") ||
-    pathname.startsWith("/apple-icon") ||
-    pathname === "/logo.png"
+    pathname.startsWith("/apple-icon")
   );
 }
 
 export async function updateSession(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (
+    pathname === "/api/health" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js"
+  ) {
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const { url, publishableKey } = getPublicSupabaseEnv();
@@ -43,8 +56,6 @@ export async function updateSession(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const { pathname } = request.nextUrl;
 
   if (!user && !isPublicPath(pathname) && pathname !== "/reset-password") {
     if (pathname.startsWith("/api/")) {
