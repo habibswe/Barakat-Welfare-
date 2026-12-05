@@ -50,7 +50,10 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && (pathname === "/login" || pathname === "/forgot-password")) {
+  const hasLoginError =
+    pathname === "/login" && request.nextUrl.searchParams.has("error");
+
+  if (user && !hasLoginError && (pathname === "/login" || pathname === "/forgot-password")) {
     const homeUrl = request.nextUrl.clone();
     homeUrl.pathname = "/";
     homeUrl.search = "";

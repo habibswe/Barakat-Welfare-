@@ -30,7 +30,7 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     return null;
   }
 
-  const { data: membershipRow } = await supabase
+  const { data: membershipRow, error: membershipError } = await supabase
     .from("group_members")
     .select(
       `
@@ -54,6 +54,11 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
+
+  if (membershipError) {
+    console.error("[auth] Failed to resolve group membership:", membershipError.message);
+    return null;
+  }
 
   if (!membershipRow) {
     return null;

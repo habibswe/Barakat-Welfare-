@@ -1,14 +1,8 @@
 import { redirect } from "next/navigation";
-import { getAuthContext } from "@/lib/auth/guards";
+import { requireMemberContext } from "@/lib/auth/guards";
 
 export default async function HomePage() {
-  const ctx = await getAuthContext();
-  if (!ctx) {
-    redirect("/login");
-  }
-  if (ctx.status === "INACTIVE") {
-    redirect("/login?error=account_inactive");
-  }
+  const ctx = await requireMemberContext();
   if (ctx.role === "ADMIN") {
     redirect("/admin/dashboard");
   }

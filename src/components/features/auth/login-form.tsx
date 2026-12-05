@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { Alert } from "@/components/ui/alert";
@@ -22,7 +21,6 @@ export function LoginForm({
   initialError?: string;
   nextPath?: string;
 }) {
-  const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(initialError ?? null);
@@ -55,8 +53,7 @@ export function LoginForm({
         nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
           ? nextPath
           : "/";
-      router.push(safeTarget);
-      router.refresh();
+      window.location.assign(safeTarget);
     } catch {
       setError("Unable to sign in right now. Please try again.");
     } finally {
