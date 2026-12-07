@@ -122,6 +122,11 @@ export function isPastDeadline(
   return todayDhakaIsoDate > dueIsoDate;
 }
 
+const BN_DIGITS_MAP = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"] as const;
+function toBnDigits(s: string | number): string {
+  return String(s).replace(/\d/g, (d) => BN_DIGITS_MAP[Number(d)] ?? d);
+}
+
 const MONTH_NAMES = [
   "January",
   "February",
@@ -137,13 +142,46 @@ const MONTH_NAMES = [
   "December",
 ] as const;
 
-export function formatMonthLabel(year: number, month: number): string {
+const BN_MONTH_NAMES = [
+  "জানুয়ারি",
+  "ফেব্রুয়ারি",
+  "মার্চ",
+  "এপ্রিল",
+  "মে",
+  "জুন",
+  "জুলাই",
+  "আগস্ট",
+  "সেপ্টেম্বর",
+  "অক্টোবর",
+  "নভেম্বর",
+  "ডিসেম্বর",
+] as const;
+
+export function getMonthName(month: number, locale: "en" | "bn" = "en"): string {
+  return (locale === "bn" ? BN_MONTH_NAMES[month - 1] : MONTH_NAMES[month - 1]) ?? "";
+}
+
+export function formatMonthLabel(
+  year: number,
+  month: number,
+  locale: "en" | "bn" = "en"
+): string {
   getDaysInMonth(year, month);
+  if (locale === "bn") {
+    return `${BN_MONTH_NAMES[month - 1]} ${toBnDigits(year)}`;
+  }
   return `${MONTH_NAMES[month - 1]} ${year}`;
 }
 
-export function formatMonthShort(year: number, month: number): string {
+export function formatMonthShort(
+  year: number,
+  month: number,
+  locale: "en" | "bn" = "en"
+): string {
   getDaysInMonth(year, month);
+  if (locale === "bn") {
+    return `${BN_MONTH_NAMES[month - 1]} ${toBnDigits(year)}`;
+  }
   const name = MONTH_NAMES[month - 1] ?? "";
   return `${name.slice(0, 3)} ${year}`;
 }
@@ -152,6 +190,13 @@ const dhakaDisplayDateFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: DHAKA_TIMEZONE,
   day: "2-digit",
   month: "short",
+  year: "numeric",
+});
+
+const dhakaPartsFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: DHAKA_TIMEZONE,
+  day: "2-digit",
+  month: "numeric",
   year: "numeric",
 });
 
@@ -165,10 +210,24 @@ const dhakaDisplayDateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   hour12: true,
 });
 
-export function formatDhakaDate(isoDateOrTimestamp: string): string {
+function formatBnDateFromParts(date: Date): string {
+  const parts = dhakaPartsFormatter.formatToParts(date);
+  const day = parts.find((p) => p.type === "day")?.value ?? "";
+  const monthNum = Number(parts.find((p) => p.type === "month")?.value ?? "1");
+  const year = parts.find((p) => p.type === "year")?.value ?? "";
+  return `${toBnDigits(day)} ${BN_MONTH_NAMES[monthNum - 1] ?? ""} ${toBnDigits(year)}`;
+}
+
+export function formatDhakaDate(
+  isoDateOrTimestamp: string,
+  locale: "en" | "bn" = "en"
+): string {
   if (ISO_DATE_PATTERN.test(isoDateOrTimestamp)) {
     const [y, m, d] = isoDateOrTimestamp.split("-").map((v) => Number.parseInt(v, 10));
     if (y && m && d) {
+      if (locale === "bn") {
+        return `${toBnDigits(String(d).padStart(2, "0"))} ${BN_MONTH_NAMES[m - 1]} ${toBnDigits(y)}`;
+      }
       const utcMidnight = new Date(Date.UTC(y, m - 1, d, 6, 0, 0));
       return dhakaDisplayDateFormatter.format(utcMidnight);
     }
@@ -177,13 +236,19 @@ export function formatDhakaDate(isoDateOrTimestamp: string): string {
   if (Number.isNaN(date.getTime())) {
     return isoDateOrTimestamp;
   }
-  return dhakaDisplayDateFormatter.format(date);
+  return locale === "bn"
+    ? formatBnDateFromParts(date)
+    : dhakaDisplayDateFormatter.format(date);
 }
 
-export function formatDhakaDateTime(isoTimestamp: string): string {
+export function formatDhakaDateTime(
+  isoTimestamp: string,
+  locale: "en" | "bn" = "en"
+): string {
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) {
     return isoTimestamp;
   }
-  return `${dhakaDisplayDateTimeFormatter.format(date)} (BST)`;
+  const formatted = dhakaDisplayDateTimeFormatter.format(date);
+  return locale === "bn" ? `${toBnDigits(formatted)} (BST)` : `${formatted} (BST)`;
 }

@@ -80,10 +80,11 @@ export async function POST(request: Request) {
     }
   }
 
+  const rawBankRef = formData.get("bankReference");
   const parsed = submitDepositSchema.safeParse({
     amount: formData.get("amount"),
     depositDate: formData.get("depositDate"),
-    bankReference: formData.get("bankReference"),
+    bankReference: typeof rawBankRef === "string" ? rawBankRef : "",
     note: formData.get("note") || undefined,
     requestedAllocations: parsedAllocationsInput,
   });
@@ -180,8 +181,18 @@ export async function POST(request: Request) {
 
   const supabase = await createSupabaseServerClient();
 
+  // Auto-generate a unique reference if omitted by the simplified deposit form
+  const customRef = parsed.data.bankReference?.trim() ?? "";
+  const effectiveBankRef =
+    customRef.length >= 2
+      ? customRef
+      : `DEP-${parsed.data.depositDate.replace(/-/g, "")}-${crypto
+          .randomUUID()
+          .slice(0, 6)
+          .toUpperCase()}`;
+
   // Pre-check duplicate reference for faster, cleaner feedback before storage upload
-  const normalizedRef = parsed.data.bankReference.trim().toUpperCase();
+  const normalizedRef = effectiveBankRef.toUpperCase();
   const { data: existingRef } = await supabase
     .from("deposits")
     .select("id")
@@ -220,7 +231,7 @@ export async function POST(request: Request) {
     p_group_id: ctx.groupId,
     p_amount: poishaToDecimalString(depositPoisha),
     p_deposit_date: parsed.data.depositDate,
-    p_bank_reference: parsed.data.bankReference.trim(),
+    p_bank_reference: effectiveBankRef,
     p_note: parsed.data.note ?? null,
     p_requested_allocations: normalizedAllocations,
     p_storage_path: storagePath,

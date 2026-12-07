@@ -2,23 +2,23 @@
 
 import * as React from "react";
 import { updateProfileAction } from "@/actions/members";
-import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldWrapper, Input, PasswordInput } from "@/components/ui/input";
-import {
-  formatMemberRoleLabel,
-  type MemberRole,
-  type MemberStatus,
-} from "@/types/domain";
+import { translateFeedback } from "@/lib/i18n/feedback";
+import { translateMemberStatus, translateRoleLabel } from "@/lib/i18n/labels";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import type { MemberRole, MemberStatus } from "@/types/domain";
 
 export function ProfileForm({
   email,
   username,
   initialFullName,
   initialPhone,
+  initialAddress = null,
   role,
   status,
 }: {
@@ -26,11 +26,16 @@ export function ProfileForm({
   username: string | null;
   initialFullName: string;
   initialPhone: string | null;
+  initialAddress?: string | null;
   role: MemberRole;
   status: MemberStatus;
 }) {
+  const { lang } = usePreferences();
+  const isBn = lang === "bn";
+
   const [fullName, setFullName] = React.useState(initialFullName);
   const [phone, setPhone] = React.useState(initialPhone ?? "");
+  const [address, setAddress] = React.useState(initialAddress ?? "");
   const [profileMsg, setProfileMsg] = React.useState<{
     tone: "success" | "error";
     text: string;
@@ -50,10 +55,10 @@ export function ProfileForm({
     setProfileMsg(null);
     setSavingProfile(true);
     try {
-      const res = await updateProfileAction({ fullName, phone });
+      const res = await updateProfileAction({ fullName, phone, address });
       setProfileMsg({
         tone: res.ok ? "success" : "error",
-        text: res.message,
+        text: translateFeedback(res.message, lang),
       });
     } finally {
       setSavingProfile(false);
@@ -66,12 +71,15 @@ export function ProfileForm({
     if (newPassword.length < 6) {
       setPwMsg({
         tone: "error",
-        text: "Password must be at least 6 characters.",
+        text: translateFeedback("Password must be at least 6 characters.", lang),
       });
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPwMsg({ tone: "error", text: "Passwords do not match." });
+      setPwMsg({
+        tone: "error",
+        text: translateFeedback("Passwords do not match.", lang),
+      });
       return;
     }
 
@@ -80,9 +88,12 @@ export function ProfileForm({
       const supabase = createSupabaseBrowserClient();
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) {
-        setPwMsg({ tone: "error", text: error.message });
+        setPwMsg({ tone: "error", text: translateFeedback(error.message, lang) });
       } else {
-        setPwMsg({ tone: "success", text: "Password updated successfully." });
+        setPwMsg({
+          tone: "success",
+          text: translateFeedback("Password updated successfully.", lang),
+        });
         setNewPassword("");
         setConfirmPassword("");
       }
@@ -95,9 +106,13 @@ export function ProfileForm({
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Personal Information</CardTitle>
+          <CardTitle>
+            {isBn ? "ব্যক্তিগত তথ্য" : "Personal Information"}
+          </CardTitle>
           <CardDescription>
-            Update your display name and contact phone number.
+            {isBn
+              ? "আপনার নাম, ফোন নম্বর এবং ঠিকানা আপডেট করুন।"
+              : "Update your display name, contact phone number, and address."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -106,8 +121,10 @@ export function ProfileForm({
               <Alert tone={profileMsg.tone}>{profileMsg.text}</Alert>
             ) : null}
 
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
-              <span className="text-slate-600">Role:</span>
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800/70">
+              <span className="text-slate-600 dark:text-slate-400">
+                {isBn ? "রোল:" : "Role:"}
+              </span>
               <Badge
                 tone={
                   role === "SUPER_ADMIN"
@@ -117,34 +134,48 @@ export function ProfileForm({
                     : "neutral"
                 }
               >
-                {formatMemberRoleLabel(role)}
+                {translateRoleLabel(role, lang)}
               </Badge>
-              <span className="ml-2 text-slate-600">Status:</span>
+              <span className="ml-2 text-slate-600 dark:text-slate-400">
+                {isBn ? "অবস্থা:" : "Status:"}
+              </span>
               <Badge tone={status === "ACTIVE" ? "success" : "warning"}>
-                {status}
+                {translateMemberStatus(status, lang)}
               </Badge>
             </div>
 
             {username ? (
-              <FieldWrapper id="profile-username" label="Username">
+              <FieldWrapper
+                id="profile-username"
+                label={isBn ? "ইউজারনেম" : "Username"}
+              >
                 <Input id="profile-username" value={`@${username}`} disabled />
               </FieldWrapper>
             ) : null}
 
-            <FieldWrapper id="profile-email" label="Email address">
+            <FieldWrapper
+              id="profile-email"
+              label={isBn ? "ইমেইল ঠিকানা" : "Email address"}
+            >
               <Input
                 id="profile-email"
                 type="email"
                 value={
                   email.endsWith("@member.barakat.local")
-                    ? "Not set (username login)"
+                    ? isBn
+                      ? "সেট করা নেই (ইউজারনেম লগইন)"
+                      : "Not set (username login)"
                     : email
                 }
                 disabled
               />
             </FieldWrapper>
 
-            <FieldWrapper id="profile-name" label="Full name" required>
+            <FieldWrapper
+              id="profile-name"
+              label={isBn ? "পূর্ণ নাম" : "Full name"}
+              required
+            >
               <Input
                 id="profile-name"
                 value={fullName}
@@ -153,7 +184,10 @@ export function ProfileForm({
               />
             </FieldWrapper>
 
-            <FieldWrapper id="profile-phone" label="Phone number">
+            <FieldWrapper
+              id="profile-phone"
+              label={isBn ? "ফোন নম্বর" : "Phone number"}
+            >
               <Input
                 id="profile-phone"
                 value={phone}
@@ -162,8 +196,22 @@ export function ProfileForm({
               />
             </FieldWrapper>
 
+            <FieldWrapper
+              id="profile-address"
+              label={isBn ? "ঠিকানা" : "Address"}
+            >
+              <Input
+                id="profile-address"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder={
+                  isBn ? "যেমন: সাবালিয়া, টাঙ্গাইল সদর" : "e.g. Sabalia, Tangail Sadar"
+                }
+              />
+            </FieldWrapper>
+
             <Button type="submit" isLoading={savingProfile}>
-              Save changes
+              {isBn ? "পরিবর্তন সেভ করুন" : "Save changes"}
             </Button>
           </form>
         </CardContent>
@@ -171,16 +219,24 @@ export function ProfileForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Security & Password</CardTitle>
+          <CardTitle>
+            {isBn ? "নিরাপত্তা ও পাসওয়ার্ড" : "Security & Password"}
+          </CardTitle>
           <CardDescription>
-            Change your account password (at least 6 characters).
+            {isBn
+              ? "আপনার অ্যাকাউন্টের পাসওয়ার্ড পরিবর্তন করুন (কমপক্ষে ৬ অক্ষর)।"
+              : "Change your account password (at least 6 characters)."}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handlePasswordSubmit} className="space-y-4">
             {pwMsg ? <Alert tone={pwMsg.tone}>{pwMsg.text}</Alert> : null}
 
-            <FieldWrapper id="profile-new-pw" label="New password" required>
+            <FieldWrapper
+              id="profile-new-pw"
+              label={isBn ? "নতুন পাসওয়ার্ড" : "New password"}
+              required
+            >
               <PasswordInput
                 id="profile-new-pw"
                 autoComplete="new-password"
@@ -192,7 +248,7 @@ export function ProfileForm({
 
             <FieldWrapper
               id="profile-confirm-pw"
-              label="Confirm new password"
+              label={isBn ? "নতুন পাসওয়ার্ড নিশ্চিত করুন" : "Confirm new password"}
               required
             >
               <PasswordInput
@@ -205,7 +261,7 @@ export function ProfileForm({
             </FieldWrapper>
 
             <Button type="submit" variant="secondary" isLoading={savingPw}>
-              Update password
+              {isBn ? "পাসওয়ার্ড আপডেট করুন" : "Update password"}
             </Button>
           </form>
         </CardContent>

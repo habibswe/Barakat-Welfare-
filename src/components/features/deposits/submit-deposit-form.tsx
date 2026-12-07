@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,59 +11,32 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FieldWrapper, Input, Select, Textarea } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination";
 import { TableContainer, Td, Th } from "@/components/ui/table";
-import { formatDhakaDate, formatMonthLabel, formatMonthShort } from "@/lib/finance/dates";
-import {
-  formatBdt,
-  parseBdtToPoisha,
-  poishaToDecimalString,
-  sumPoisha,
-} from "@/lib/finance/money";
+import { formatDhakaDate } from "@/lib/finance/dates";
+import { formatBdt } from "@/lib/finance/money";
+import { translateFeedback } from "@/lib/i18n/feedback";
+import { translateDepositStatus } from "@/lib/i18n/labels";
 import { slicePage } from "@/lib/pagination";
 import type { DepositSummaryItem } from "@/lib/queries/financial";
-import type { ContributionDerivedStatus } from "@/types/domain";
-
-interface AllocationRow {
-  key: string;
-  year: number;
-  month: number;
-  amount: string;
-}
-
-export interface UnpaidMonthOption {
-  year: number;
-  month: number;
-  remainingPoisha: number;
-  derivedStatus: ContributionDerivedStatus;
-}
 
 export function SubmitDepositView({
   defaultDate,
-  defaultYear,
-  defaultMonth,
   monthlyExpectedBdt,
   ownDeposits,
-  unpaidMonths = [],
 }: {
   defaultDate: string;
-  defaultYear: number;
-  defaultMonth: number;
   monthlyExpectedBdt: string;
   ownDeposits: DepositSummaryItem[];
-  unpaidMonths?: UnpaidMonthOption[];
 }) {
   const router = useRouter();
+  const { lang } = usePreferences();
+  const isBn = lang === "bn";
+
   const [amount, setAmount] = React.useState(monthlyExpectedBdt);
   const [depositDate, setDepositDate] = React.useState(defaultDate);
-  const [bankReference, setBankReference] = React.useState("");
+  const [paymentMethod, setPaymentMethod] = React.useState<
+    "BANK" | "CASH" | "BKASH" | "NAGAD"
+  >("BANK");
   const [note, setNote] = React.useState("");
-  const [allocations, setAllocations] = React.useState<AllocationRow[]>([
-    {
-      key: "row-1",
-      year: defaultYear,
-      month: defaultMonth,
-      amount: monthlyExpectedBdt,
-    },
-  ]);
 
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState<string | null>(null);
@@ -76,96 +49,29 @@ export function SubmitDepositView({
     [ownDeposits, historyPage]
   );
 
-  const allocationSummary = React.useMemo(() => {
-    try {
-      const totalDeposit = parseBdtToPoisha(amount || "0");
-      const allocs = allocations.map((r) => parseBdtToPoisha(r.amount || "0"));
-      const allocated = sumPoisha(allocs);
-      return {
-        valid: true,
-        totalDeposit,
-        allocated,
-        unallocated: totalDeposit - allocated,
-      };
-    } catch {
-      return { valid: false, totalDeposit: 0, allocated: 0, unallocated: 0 };
-    }
-  }, [amount, allocations]);
-
-  function addAllocationRow() {
-    const last = allocations[allocations.length - 1];
-    let nextYear = defaultYear;
-    let nextMonth = defaultMonth;
-    if (last) {
-      if (last.month === 12) {
-        nextYear = last.year + 1;
-        nextMonth = 1;
-      } else {
-        nextYear = last.year;
-        nextMonth = last.month + 1;
-      }
-    }
-    setAllocations((prev) => [
-      ...prev,
-      {
-        key: `row-${Date.now()}-${prev.length}`,
-        year: nextYear,
-        month: nextMonth,
-        amount: monthlyExpectedBdt,
-      },
-    ]);
-  }
-
-  function removeAllocationRow(key: string) {
-    setAllocations((prev) => prev.filter((item) => item.key !== key));
-  }
-
-  function fillUnpaidMonths() {
-    if (unpaidMonths.length === 0) return;
-    const totalUnpaid = sumPoisha(unpaidMonths.map((m) => m.remainingPoisha));
-    setAmount(poishaToDecimalString(totalUnpaid));
-    setAllocations(
-      unpaidMonths.map((m, idx) => ({
-        key: `unpaid-${m.year}-${m.month}-${idx}`,
-        year: m.year,
-        month: m.month,
-        amount: poishaToDecimalString(m.remainingPoisha),
-      }))
-    );
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
-
-    if (!allocationSummary.valid) {
-      setError("Check the deposit and allocation BDT amounts.");
-      return;
-    }
-
-    if (allocationSummary.unallocated < 0) {
-      setError("Total allocated amount cannot exceed the deposit amount.");
-      return;
-    }
 
     setSubmitting(true);
     try {
       const formData = new FormData();
       formData.set("amount", amount.trim());
       formData.set("depositDate", depositDate);
-      formData.set("bankReference", bankReference.trim());
-      if (note.trim()) formData.set("note", note.trim());
-      formData.set(
-        "requestedAllocations",
-        JSON.stringify(
-          allocations.map((a) => ({
-            year: a.year,
-            month: a.month,
-            amount: a.amount.trim(),
-          }))
-        )
-      );
+      const methodLabel =
+        paymentMethod === "BANK"
+          ? "Bank Transfer"
+          : paymentMethod === "CASH"
+          ? "Cash"
+          : paymentMethod === "BKASH"
+          ? "bKash"
+          : "Nagad";
+      const combinedNote = note.trim()
+        ? `[${methodLabel}] ${note.trim()}`
+        : `[${methodLabel}]`;
+      formData.set("note", combinedNote);
+      formData.set("requestedAllocations", JSON.stringify([]));
 
       const response = await fetch("/api/deposits", {
         method: "POST",
@@ -174,33 +80,41 @@ export function SubmitDepositView({
 
       const payload = (await response.json()) as { error?: string; id?: string };
       if (!response.ok) {
-        setError(payload.error ?? "Failed to submit deposit.");
+        setError(translateFeedback(payload.error ?? "Failed to submit deposit.", lang));
         return;
       }
 
       setSuccess(
-        "Deposit submitted and marked as PENDING. An administrator will verify and approve it."
+        translateFeedback(
+          "Deposit submitted and marked as PENDING. An administrator will verify and approve it.",
+          lang
+        )
       );
-      setBankReference("");
       setNote("");
       router.refresh();
     } catch {
-      setError("Network error while submitting deposit. Please try again.");
+      setError(
+        translateFeedback(
+          "Network error while submitting deposit. Please try again.",
+          lang
+        )
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
-  const years = [defaultYear - 1, defaultYear, defaultYear + 1];
-
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>New Deposit Submission</CardTitle>
+          <CardTitle>
+            {isBn ? "নতুন ডিপোজিট জমা দিন" : "New Deposit Submission"}
+          </CardTitle>
           <CardDescription>
-            Submit your bank deposit details. Funds only count toward the
-            verified balance after administrator approval.
+            {isBn
+              ? "আপনার জমার তথ্য দিন। অ্যাডমিন অনুমোদন করার পরেই তা যাচাইকৃত ব্যালেন্সে যোগ হবে।"
+              : "Submit your deposit details. Funds only count toward the verified balance after administrator approval."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -211,8 +125,12 @@ export function SubmitDepositView({
             <div className="grid gap-4 sm:grid-cols-3">
               <FieldWrapper
                 id="deposit-amount"
-                label="Deposit Amount (BDT)"
-                hint="Partial or extra deposits are permitted."
+                label={isBn ? "জমার পরিমাণ (টাকা)" : "Deposit Amount (BDT)"}
+                hint={
+                  isBn
+                    ? "আংশিক অথবা অতিরিক্ত জমা দেওয়া যাবে।"
+                    : "Partial or extra deposits are permitted."
+                }
                 required
               >
                 <Input
@@ -225,7 +143,11 @@ export function SubmitDepositView({
                 />
               </FieldWrapper>
 
-              <FieldWrapper id="deposit-date" label="Deposit Date" required>
+              <FieldWrapper
+                id="deposit-date"
+                label={isBn ? "জমার তারিখ" : "Deposit Date"}
+                required
+              >
                 <Input
                   id="deposit-date"
                   type="date"
@@ -236,195 +158,58 @@ export function SubmitDepositView({
               </FieldWrapper>
 
               <FieldWrapper
-                id="deposit-bank-ref"
-                label="Bank Transaction / Reference ID"
+                id="deposit-method"
+                label={isBn ? "পেমেন্ট মাধ্যম" : "Payment Method"}
                 required
               >
-                <Input
-                  id="deposit-bank-ref"
-                  placeholder="e.g. TXN-20261205-001"
-                  value={bankReference}
-                  onChange={(e) => setBankReference(e.target.value)}
-                  required
-                />
+                <Select
+                  id="deposit-method"
+                  value={paymentMethod}
+                  onChange={(e) =>
+                    setPaymentMethod(
+                      e.target.value as "BANK" | "CASH" | "BKASH" | "NAGAD"
+                    )
+                  }
+                >
+                  <option value="BANK">
+                    {isBn ? "ব্যাংক ট্রান্সফার" : "Bank Transfer"}
+                  </option>
+                  <option value="CASH">
+                    {isBn ? "নগদ / হাতে-হাতে" : "Cash / Hand-to-Hand"}
+                  </option>
+                  <option value="BKASH">{isBn ? "বিকাশ" : "bKash"}</option>
+                  <option value="NAGAD">{isBn ? "নগদ (মোবাইল)" : "Nagad"}</option>
+                </Select>
               </FieldWrapper>
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium text-slate-900">
-                    Intended Contribution Months (Optional)
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Any unallocated amount remains as your unallocated credit once
-                    approved.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {unpaidMonths.length > 0 ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={fillUnpaidMonths}
-                    >
-                      Fill unpaid ({unpaidMonths.length})
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={addAllocationRow}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add month
-                  </Button>
-                </div>
-              </div>
+            {paymentMethod === "BKASH" || paymentMethod === "NAGAD" ? (
+              <Alert
+                tone="warning"
+                title={
+                  isBn
+                    ? "মোবাইল ব্যাংকিং চার্জ নীতিমালা"
+                    : "Mobile Banking Charge Policy"
+                }
+              >
+                {isBn
+                  ? "বিকাশ বা নগদে টাকা পাঠালে অবশ্যই ক্যাশ-আউট / ট্রান্সফার খরচসহ পাঠাতে হবে, যাতে সমিতির নিট জমা পূর্ণ থাকে।"
+                  : "When sending via bKash or Nagad, you must include the cash-out / transfer fee so the net society deposit remains full."}
+              </Alert>
+            ) : null}
 
-              {unpaidMonths.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {unpaidMonths.map((m) => (
-                    <span
-                      key={`${m.year}-${m.month}`}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                        m.derivedStatus === "OVERDUE"
-                          ? "bg-rose-100 text-rose-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {formatMonthShort(m.year, m.month)}:{" "}
-                      {formatBdt(m.remainingPoisha)}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-
-              {allocations.length === 0 ? (
-                <p className="text-xs text-slate-500">
-                  No months selected. Entire approved amount will remain as
-                  unallocated credit.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {allocations.map((row) => (
-                    <div
-                      key={row.key}
-                      className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] items-end"
-                    >
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-600">
-                          Month
-                        </label>
-                        <Select
-                          value={row.month}
-                          onChange={(e) => {
-                            const nextMonth = Number(e.target.value);
-                            setAllocations((prev) =>
-                              prev.map((item) =>
-                                item.key === row.key
-                                  ? { ...item, month: nextMonth }
-                                  : item
-                              )
-                            );
-                          }}
-                        >
-                          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                            <option key={m} value={m}>
-                              {formatMonthLabel(row.year, m).split(" ")[0]}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-600">
-                          Year
-                        </label>
-                        <Select
-                          value={row.year}
-                          onChange={(e) => {
-                            const nextYear = Number(e.target.value);
-                            setAllocations((prev) =>
-                              prev.map((item) =>
-                                item.key === row.key
-                                  ? { ...item, year: nextYear }
-                                  : item
-                              )
-                            );
-                          }}
-                        >
-                          {years.map((y) => (
-                            <option key={y} value={y}>
-                              {y}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-600">
-                          Allocated (BDT)
-                        </label>
-                        <Input
-                          inputMode="decimal"
-                          value={row.amount}
-                          onChange={(e) => {
-                            const nextAmt = e.target.value;
-                            setAllocations((prev) =>
-                              prev.map((item) =>
-                                item.key === row.key
-                                  ? { ...item, amount: nextAmt }
-                                  : item
-                              )
-                            );
-                          }}
-                        />
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="md"
-                        aria-label="Remove month allocation"
-                        onClick={() => removeAllocationRow(row.key)}
-                      >
-                        <Trash2 className="h-4 w-4 text-slate-500" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {allocationSummary.valid ? (
-                <div className="flex flex-wrap gap-4 border-t border-slate-200 pt-2.5 text-xs text-slate-600 tabular-nums">
-                  <span>
-                    Allocated:{" "}
-                    <strong>{formatBdt(allocationSummary.allocated)}</strong>
-                  </span>
-                  <span>
-                    Unallocated credit:{" "}
-                    <strong
-                      className={
-                        allocationSummary.unallocated < 0
-                          ? "text-rose-700"
-                          : "text-emerald-700"
-                      }
-                    >
-                      {formatBdt(allocationSummary.unallocated)}
-                    </strong>
-                  </span>
-                </div>
-              ) : null}
-            </div>
-
-            <FieldWrapper id="deposit-note" label="Note (Optional)">
+            <FieldWrapper
+              id="deposit-note"
+              label={isBn ? "নোট (ঐচ্ছিক)" : "Note (Optional)"}
+            >
               <Textarea
                 id="deposit-note"
                 rows={2}
-                placeholder="Branch name, transfer method, or additional details"
+                placeholder={
+                  isBn
+                    ? "ব্যাংক শাখার নাম, প্রেরকের নম্বর বা অতিরিক্ত তথ্য"
+                    : "Branch name, sender number, or additional details"
+                }
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
@@ -432,7 +217,9 @@ export function SubmitDepositView({
 
             <div className="flex justify-end">
               <Button type="submit" isLoading={submitting}>
-                Submit Deposit for Approval
+                {isBn
+                  ? "অনুমোদনের জন্য জমা দিন"
+                  : "Submit Deposit for Approval"}
               </Button>
             </div>
           </form>
@@ -441,31 +228,39 @@ export function SubmitDepositView({
 
       <Card>
         <CardHeader>
-          <CardTitle>Your Deposit Submissions</CardTitle>
+          <CardTitle>
+            {isBn ? "আপনার জমার ইতিহাস" : "Your Deposit Submissions"}
+          </CardTitle>
           <CardDescription>
-            Track approval status for your deposits.
+            {isBn
+              ? "আপনার জমাগুলোর অনুমোদনের অবস্থা দেখুন।"
+              : "Track approval status for your deposits."}
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           {ownDeposits.length === 0 ? (
             <div className="p-5">
               <EmptyState
-                title="No deposits submitted yet"
-                description="Use the form above to record your monthly deposit."
+                title={isBn ? "এখনো কোনো জমা নেই" : "No deposits submitted yet"}
+                description={
+                  isBn
+                    ? "আপনার মাসিক চাঁদা রেকর্ড করতে উপরের ফর্মটি ব্যবহার করুন।"
+                    : "Use the form above to record your monthly deposit."
+                }
               />
             </div>
           ) : (
             <>
-              <div className="divide-y divide-slate-200 sm:hidden">
+              <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
                 {pagedHistory.items.map((d) => (
                   <div key={d.id} className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-semibold text-slate-900 tabular-nums">
-                          {formatBdt(d.amountPoisha)}
+                        <p className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                          {formatBdt(d.amountPoisha, { locale: lang })}
                         </p>
-                        <p className="text-xs text-slate-500">
-                          {formatDhakaDate(d.depositDate)} ·{" "}
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {formatDhakaDate(d.depositDate, lang)} ·{" "}
                           <span className="font-mono">{d.bankReference}</span>
                         </p>
                       </div>
@@ -478,14 +273,20 @@ export function SubmitDepositView({
                             : "warning"
                         }
                       >
-                        {d.status}
+                        {translateDepositStatus(d.status, lang)}
                       </Badge>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
                       {d.status === "REJECTED"
-                        ? `Reason: ${d.rejectionReason || "Rejected by administrator"}`
+                        ? isBn
+                          ? `কারণ: ${d.rejectionReason || "অ্যাডমিন কর্তৃক বাতিল"}`
+                          : `Reason: ${d.rejectionReason || "Rejected by administrator"}`
                         : d.status === "APPROVED"
-                        ? `Approved by ${d.reviewedByName ?? "Admin"} · Allocated ${formatBdt(d.allocatedPoisha)}`
+                        ? isBn
+                          ? `অনুমোদনকারী: ${d.reviewedByName ?? "অ্যাডমিন"} · বরাদ্দ ${formatBdt(d.allocatedPoisha, { locale: lang })}`
+                          : `Approved by ${d.reviewedByName ?? "Admin"} · Allocated ${formatBdt(d.allocatedPoisha)}`
+                        : isBn
+                        ? "অ্যাডমিন পর্যালোচনার অপেক্ষায় (এখনো ব্যালেন্সে যোগ হয়নি)"
                         : "Awaiting admin review (not yet in society balance)"}
                     </p>
                   </div>
@@ -495,31 +296,31 @@ export function SubmitDepositView({
                 <TableContainer>
                   <thead>
                     <tr>
-                      <Th>Date</Th>
-                      <Th>Reference</Th>
-                      <Th className="text-right">Amount</Th>
-                      <Th className="text-right">Allocated</Th>
-                      <Th>Status</Th>
-                      <Th>Review Details</Th>
+                      <Th>{isBn ? "তারিখ" : "Date"}</Th>
+                      <Th>{isBn ? "রেফারেন্স" : "Reference"}</Th>
+                      <Th className="text-right">{isBn ? "পরিমাণ" : "Amount"}</Th>
+                      <Th className="text-right">{isBn ? "বরাদ্দ" : "Allocated"}</Th>
+                      <Th>{isBn ? "অবস্থা" : "Status"}</Th>
+                      <Th>{isBn ? "পর্যালোচনা তথ্য" : "Review Details"}</Th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
                     {pagedHistory.items.map((d) => (
                       <tr key={d.id}>
                         <Td className="whitespace-nowrap">
-                          {formatDhakaDate(d.depositDate)}
+                          {formatDhakaDate(d.depositDate, lang)}
                         </Td>
-                        <Td className="font-mono text-xs text-slate-700">
+                        <Td className="font-mono text-xs text-slate-700 dark:text-slate-300">
                           {d.bankReference}
                         </Td>
                         <Td className="text-right font-medium tabular-nums">
-                          {formatBdt(d.amountPoisha)}
+                          {formatBdt(d.amountPoisha, { locale: lang })}
                         </Td>
-                        <Td className="text-right text-slate-600 tabular-nums">
+                        <Td className="text-right text-slate-600 tabular-nums dark:text-slate-400">
                           {d.status === "APPROVED"
-                            ? `${formatBdt(d.allocatedPoisha)} (${formatBdt(
-                                d.unallocatedPoisha
-                              )} credit)`
+                            ? isBn
+                              ? `${formatBdt(d.allocatedPoisha, { locale: lang })} (${formatBdt(d.unallocatedPoisha, { locale: lang })} ক্রেডিট)`
+                              : `${formatBdt(d.allocatedPoisha)} (${formatBdt(d.unallocatedPoisha)} credit)`
                             : "—"}
                         </Td>
                         <Td>
@@ -532,14 +333,19 @@ export function SubmitDepositView({
                                 : "warning"
                             }
                           >
-                            {d.status}
+                            {translateDepositStatus(d.status, lang)}
                           </Badge>
                         </Td>
-                        <Td className="text-xs text-slate-500">
+                        <Td className="text-xs text-slate-500 dark:text-slate-400">
                           {d.status === "REJECTED"
-                            ? d.rejectionReason || "Rejected by administrator"
+                            ? d.rejectionReason ||
+                              (isBn ? "অ্যাডমিন কর্তৃক বাতিল" : "Rejected by administrator")
                             : d.status === "APPROVED"
-                            ? `Approved by ${d.reviewedByName ?? "Admin"}`
+                            ? isBn
+                              ? `অনুমোদন: ${d.reviewedByName ?? "অ্যাডমিন"}`
+                              : `Approved by ${d.reviewedByName ?? "Admin"}`
+                            : isBn
+                            ? "অ্যাডমিন পর্যালোচনার অপেক্ষায়"
                             : "Awaiting admin review"}
                         </Td>
                       </tr>

@@ -24,19 +24,19 @@ export function FieldWrapper({
     <div className="space-y-1.5">
       <label
         htmlFor={id}
-        className="block text-sm font-medium text-slate-800"
+        className="block text-sm font-medium text-slate-800 dark:text-slate-200"
       >
         {label}
-        {required ? <span className="ml-0.5 text-rose-600">*</span> : null}
+        {required ? <span className="ml-0.5 text-rose-600 dark:text-rose-400">*</span> : null}
       </label>
       {children}
       {hint && !error ? (
-        <p id={`${id}-hint`} className="text-xs text-slate-500">
+        <p id={`${id}-hint`} className="text-xs text-slate-500 dark:text-slate-400">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs text-rose-700">
+        <p id={`${id}-error`} role="alert" className="text-xs text-rose-700 dark:text-rose-400">
           {error}
         </p>
       ) : null}
@@ -45,7 +45,7 @@ export function FieldWrapper({
 }
 
 const baseFieldClasses =
-  "block rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500";
+  "block rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 dark:disabled:bg-slate-900 dark:disabled:text-slate-500";
 
 const baseInputClasses = `${baseFieldClasses} w-full py-2`;
 
@@ -143,7 +143,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             hasExplicitWidth ? "" : "w-full"
           } ${
             hasExplicitHeight ? "py-1.5" : "py-2"
-          } appearance-none pr-8 font-medium text-slate-800 shadow-2xs transition-colors hover:border-slate-400 ${
+          } appearance-none pr-8 font-medium text-slate-800 shadow-2xs transition-colors hover:border-slate-400 dark:text-slate-100 dark:hover:border-slate-600 ${
             error
               ? "border-rose-500 focus:border-rose-600 focus:ring-rose-600/20"
               : ""

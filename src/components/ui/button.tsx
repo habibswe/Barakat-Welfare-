@@ -12,13 +12,13 @@ export interface ButtonProps
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:ring-emerald-700 disabled:bg-emerald-700/50",
+    "bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:ring-emerald-700 disabled:bg-emerald-700/50 dark:bg-emerald-600 dark:hover:bg-emerald-500",
   secondary:
-    "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 focus-visible:ring-slate-400 disabled:bg-slate-50 disabled:text-slate-400",
+    "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 focus-visible:ring-slate-400 disabled:bg-slate-50 disabled:text-slate-400 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-500",
   danger:
-    "bg-rose-700 text-white hover:bg-rose-800 focus-visible:ring-rose-700 disabled:bg-rose-700/50",
+    "bg-rose-700 text-white hover:bg-rose-800 focus-visible:ring-rose-700 disabled:bg-rose-700/50 dark:bg-rose-600 dark:hover:bg-rose-500",
   ghost:
-    "bg-transparent text-slate-700 hover:bg-slate-100 focus-visible:ring-slate-400 disabled:text-slate-400",
+    "bg-transparent text-slate-700 hover:bg-slate-100 focus-visible:ring-slate-400 disabled:text-slate-400 dark:text-slate-300 dark:hover:bg-slate-800 dark:disabled:text-slate-600",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

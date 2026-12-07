@@ -1,13 +1,19 @@
 "use server";
 
+import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { requireAdminContext, requireMemberContext } from "@/lib/auth/guards";
+import {
+  requireAdminContext,
+  requireMemberContext,
+  requireSuperAdminContext,
+} from "@/lib/auth/guards";
 import { parseBdtToPoisha, poishaToDecimalString } from "@/lib/finance/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   allocateCreditSchema,
   approveDepositSchema,
   rejectDepositSchema,
+  submitDepositForMemberSchema,
 } from "@/lib/validation/deposit";
 import type { ActionResult } from "./members";
 
@@ -15,12 +21,81 @@ function revalidateFinancialPaths() {
   revalidatePath("/dashboard");
   revalidatePath("/contributions");
   revalidatePath("/transactions");
+  revalidatePath("/statement");
   revalidatePath("/submit-deposit");
   revalidatePath("/admin/dashboard");
   revalidatePath("/admin/deposits");
   revalidatePath("/admin/reports");
   revalidatePath("/admin/reconciliation");
   revalidatePath("/admin/audit-logs");
+}
+
+export async function submitDepositForMemberAction(input: {
+  targetMemberId: string;
+  amount: string;
+  depositDate: string;
+  note?: string;
+}): Promise<ActionResult> {
+  const ctx = await requireSuperAdminContext();
+  const parsed = submitDepositForMemberSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Invalid deposit request",
+    };
+  }
+
+  let depositPoisha = 0;
+  try {
+    depositPoisha = parseBdtToPoisha(parsed.data.amount);
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Invalid BDT amount",
+    };
+  }
+
+  if (depositPoisha <= 0) {
+    return {
+      ok: false,
+      message: "Deposit amount must be greater than ৳0",
+    };
+  }
+
+  const autoRef = `DEP-${parsed.data.depositDate.replace(/-/g, "")}-${crypto
+    .randomUUID()
+    .slice(0, 6)
+    .toUpperCase()}`;
+
+  const supabase = await createSupabaseServerClient();
+  const { data: finalStatus, error } = await supabase.rpc(
+    "submit_deposit_for_member",
+    {
+      p_group_id: ctx.groupId,
+      p_target_member_id: parsed.data.targetMemberId,
+      p_amount: poishaToDecimalString(depositPoisha),
+      p_deposit_date: parsed.data.depositDate,
+      p_bank_reference: autoRef,
+      p_note: parsed.data.note?.trim() || null,
+    }
+  );
+
+  if (error) {
+    return { ok: false, message: error.message };
+  }
+
+  revalidateFinancialPaths();
+  if (finalStatus === "APPROVED") {
+    return {
+      ok: true,
+      message: "Member deposit recorded and auto-approved in ledger.",
+    };
+  }
+  return {
+    ok: true,
+    message:
+      "Your deposit was recorded as PENDING for another admin to approve.",
+  };
 }
 
 export async function approveDepositAction(input: {

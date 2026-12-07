@@ -20,10 +20,23 @@ export const submitDepositSchema = z.object({
   bankReference: z
     .string()
     .trim()
-    .min(2, "Bank transaction reference is required")
-    .max(120, "Bank reference is too long"),
+    .max(120, "Bank reference is too long")
+    .optional()
+    .or(z.literal("")),
   note: z.string().trim().max(500, "Note cannot exceed 500 characters").optional(),
   requestedAllocations: z.array(allocationItemSchema).default([]),
+});
+
+export const submitDepositForMemberSchema = z.object({
+  targetMemberId: z.string().uuid("Select a valid member"),
+  amount: z
+    .string()
+    .trim()
+    .regex(/^\d+(?:\.\d{1,2})?$/, "Enter a valid BDT amount (up to 2 decimals)"),
+  depositDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Select a valid deposit date"),
+  note: z.string().trim().max(500, "Note cannot exceed 500 characters").optional(),
 });
 
 export const rejectDepositSchema = z.object({

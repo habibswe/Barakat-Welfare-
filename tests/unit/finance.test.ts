@@ -20,7 +20,7 @@ import {
   calculateRemainingPoisha,
   deriveContributionStatus,
 } from "@/lib/finance/contributions";
-import { poishaToEnglishWords } from "@/lib/finance/words";
+import { poishaToBanglaWords, poishaToEnglishWords } from "@/lib/finance/words";
 
 describe("money arithmetic (poisha precision, zero float drift)", () => {
   it("parses and formats exact decimals without IEEE-754 drift", () => {
@@ -168,5 +168,13 @@ describe("derived contribution statuses", () => {
     expect(poishaToEnglishWords(150_050)).toBe(
       "One Thousand Five Hundred Taka and Fifty Poisha Only"
     );
+  });
+
+  it("formats Bangla BDT numerals and Bangla South-Asian Taka words", () => {
+    expect(formatBdt(500_000, { locale: "bn" })).toBe("৳৫,০০০");
+    expect(formatBdt(10_000_050, { locale: "bn" })).toBe("৳১,০০,০০০.৫০");
+    expect(poishaToBanglaWords(0)).toBe("শূন্য টাকা মাত্র");
+    expect(poishaToBanglaWords(5_000_000)).toBe("পঞ্চাশ হাজার টাকা মাত্র");
+    expect(poishaToBanglaWords(15_500_000)).toBe("এক লক্ষ পঞ্চান্ন হাজার টাকা মাত্র");
   });
 });

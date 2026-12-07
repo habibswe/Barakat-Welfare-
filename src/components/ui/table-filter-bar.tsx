@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 
@@ -29,6 +30,7 @@ export function TableFilterBar({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { lang } = usePreferences();
 
   const urlQuery = searchParams.get(searchParam) ?? "";
   const urlSelect = selectParam ? searchParams.get(selectParam) ?? "ALL" : "ALL";
@@ -77,7 +79,7 @@ export function TableFilterBar({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-2.5 border-b border-slate-200 bg-slate-50/50 px-4 py-3 sm:flex-row sm:items-center"
+      className="flex flex-col gap-2.5 border-b border-slate-200 bg-slate-50/50 px-4 py-3 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-900/60"
     >
       <div className="relative flex-1">
         <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -108,12 +110,12 @@ export function TableFilterBar({
 
       <div className="flex gap-2">
         <Button type="submit" size="sm" variant="secondary">
-          Search
+          {lang === "bn" ? "খুঁজুন" : "Search"}
         </Button>
         {hasActiveFilters ? (
           <Button type="button" size="sm" variant="ghost" onClick={handleClear}>
             <X className="h-3.5 w-3.5" />
-            Clear
+            {lang === "bn" ? "মুছুন" : "Clear"}
           </Button>
         ) : null}
       </div>

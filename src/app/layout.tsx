@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { PwaRegister } from "@/components/layout/pwa-register";
+import { PreferencesProvider } from "@/components/providers/preferences-provider";
+import { getServerPreferences } from "@/lib/i18n/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -27,19 +29,23 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const { lang, theme } = await getServerPreferences();
+
   return (
-    <html lang="en">
+    <html lang={lang} className={theme === "dark" ? "dark" : undefined}>
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-slate-50 text-slate-900 antialiased"
+        className="min-h-screen bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100"
       >
-        <PwaRegister />
-        {children}
+        <PreferencesProvider initialLang={lang} initialTheme={theme}>
+          <PwaRegister />
+          {children}
+        </PreferencesProvider>
       </body>
     </html>
   );

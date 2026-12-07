@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-bg-page: #f8fafc;
   --color-bg-surface: #ffffff;
@@ -24,6 +26,13 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  html.dark,
+  html.dark body {
+    background-color: #020617;
+    color: #f8fafc;
+    color-scheme: dark;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
@@ -35,8 +44,13 @@
     margin: 12mm;
   }
 
-  body {
+  html,
+  html.dark,
+  body,
+  html.dark body {
     background: #ffffff !important;
+    color: #0f172a !important;
+    color-scheme: light !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

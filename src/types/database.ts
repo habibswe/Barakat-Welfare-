@@ -469,6 +469,8 @@ export type Database = {
       group_members: {
         Row: {
           activated_at: string | null
+          committee_role: string
+          committee_term_end: string | null
           created_at: string
           group_id: string
           id: string
@@ -483,6 +485,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           activated_at?: string | null
+          committee_role?: string
+          committee_term_end?: string | null
           created_at?: string
           group_id: string
           id?: string
@@ -496,6 +500,8 @@ export type Database = {
         }
         Update: {
           activated_at?: string | null
+          committee_role?: string
+          committee_term_end?: string | null
           created_at?: string
           group_id?: string
           id?: string
@@ -544,6 +550,7 @@ export type Database = {
           currency: string
           id: string
           monthly_contribution_amount: number
+          monthly_due_day: number
           name: string
           slug: string
           timezone: string
@@ -555,6 +562,7 @@ export type Database = {
           currency?: string
           id?: string
           monthly_contribution_amount?: number
+          monthly_due_day?: number
           name: string
           slug: string
           timezone?: string
@@ -565,6 +573,7 @@ export type Database = {
           currency?: string
           id?: string
           monthly_contribution_amount?: number
+          monthly_due_day?: number
           name?: string
           slug?: string
           timezone?: string
@@ -736,6 +745,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          address: string | null
           created_at: string
           email: string
           full_name: string
@@ -746,6 +756,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          address?: string | null
           created_at?: string
           email: string
           full_name?: string
@@ -755,6 +766,7 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          address?: string | null
           created_at?: string
           email?: string
           full_name?: string
@@ -1024,14 +1036,39 @@ export type Database = {
         }
         Returns: string
       }
-      update_group_settings: {
+      submit_deposit_for_member: {
         Args: {
+          p_amount: number
+          p_bank_reference: string
+          p_deposit_date: string
           p_group_id: string
-          p_monthly_contribution_amount: number
-          p_name: string
+          p_note?: string
+          p_target_member_id: string
         }
+        Returns: string
+      }
+      update_committee_role: {
+        Args: { p_committee_role: string; p_member_id: string }
         Returns: undefined
       }
+      update_group_settings:
+        | {
+            Args: {
+              p_group_id: string
+              p_monthly_contribution_amount: number
+              p_name: string
+            }
+            Returns: undefined
+          }
+        | {
+            Args: {
+              p_group_id: string
+              p_monthly_contribution_amount: number
+              p_monthly_due_day?: number
+              p_name: string
+            }
+            Returns: undefined
+          }
       update_member_role: {
         Args: { p_member_id: string; p_new_role: string }
         Returns: undefined

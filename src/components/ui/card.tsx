@@ -9,7 +9,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`rounded-xl border border-slate-200 bg-white shadow-xs ${className}`}
+      className={`rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 ${className}`}
     >
       {children}
     </div>
@@ -24,7 +24,7 @@ export function CardHeader({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`border-b border-slate-100 px-5 py-4 ${className}`}>
+    <div className={`border-b border-slate-100 px-5 py-4 dark:border-slate-800 ${className}`}>
       {children}
     </div>
   );
@@ -38,7 +38,7 @@ export function CardTitle({
   children: React.ReactNode;
 }) {
   return (
-    <h2 className={`text-base font-semibold text-slate-900 ${className}`}>
+    <h2 className={`text-base font-semibold text-slate-900 dark:text-slate-100 ${className}`}>
       {children}
     </h2>
   );
@@ -52,7 +52,7 @@ export function CardDescription({
   children: React.ReactNode;
 }) {
   return (
-    <p className={`mt-0.5 text-sm text-slate-500 ${className}`}>{children}</p>
+    <p className={`mt-0.5 text-sm text-slate-500 dark:text-slate-400 ${className}`}>{children}</p>
   );
 }
 

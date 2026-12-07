@@ -11,11 +11,16 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TableContainer, Td, Th } from "@/components/ui/table";
-import { formatBdt, poishaToDecimalString } from "@/lib/finance/money";
+import {
+  formatBdt,
+  formatLocalizedNumber,
+  poishaToDecimalString,
+} from "@/lib/finance/money";
 
 export interface MonthlyCashflowPoint {
   periodKey: string;
@@ -44,6 +49,10 @@ export function ReportsView({
   monthlySeries: MonthlyCashflowPoint[];
   memberRows: MemberReportRow[];
 }) {
+  const { lang, theme } = usePreferences();
+  const isBn = lang === "bn";
+  const isDark = theme === "dark";
+
   function exportCsv() {
     const headers = [
       "Member Name",
@@ -84,35 +93,58 @@ export function ReportsView({
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Monthly Verified Inflows vs. Outflows</CardTitle>
+          <CardTitle>
+            {isBn
+              ? "মাসিক যাচাইকৃত আয় বনাম খরচ"
+              : "Monthly Verified Inflows vs. Outflows"}
+          </CardTitle>
           <CardDescription>
-            Derived strictly from immutable ledger entries (approved deposits
-            and net posted expenses).
+            {isBn
+              ? "অপরিবর্তনীয় লেজার এন্ট্রি (অনুমোদিত জমা এবং নিট খরচ) থেকে হিসাবকৃত।"
+              : "Derived strictly from immutable ledger entries (approved deposits and net posted expenses)."}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {monthlySeries.length === 0 ? (
             <EmptyState
-              title="No cashflow data yet"
-              description="Approved deposits and posted expenses will populate this monthly comparison."
+              title={isBn ? "এখনো কোনো ক্যাশফ্লো তথ্য নেই" : "No cashflow data yet"}
+              description={
+                isBn
+                  ? "অনুমোদিত জমা ও খরচ এন্ট্রি হলে এখানে মাসিক চার্ট দেখাবে।"
+                  : "Approved deposits and posted expenses will populate this monthly comparison."
+              }
             />
           ) : (
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlySeries}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#475569" }} />
-                  <YAxis tick={{ fontSize: 12, fill: "#475569" }} />
-                  <Tooltip />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke={isDark ? "#334155" : "#e2e8f0"}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 12, fill: isDark ? "#cbd5e1" : "#475569" }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: isDark ? "#cbd5e1" : "#475569" }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: isDark ? "#0f172a" : "#ffffff",
+                      borderColor: isDark ? "#334155" : "#e2e8f0",
+                      color: isDark ? "#f8fafc" : "#0f172a",
+                    }}
+                  />
                   <Bar
                     dataKey="depositsBdt"
-                    name="Approved Deposits (৳)"
+                    name={isBn ? "অনুমোদিত জমা (৳)" : "Approved Deposits (৳)"}
                     fill="#15803d"
                     radius={[4, 4, 0, 0]}
                   />
                   <Bar
                     dataKey="expensesBdt"
-                    name="Net Expenses (৳)"
+                    name={isBn ? "নিট খরচ (৳)" : "Net Expenses (৳)"}
                     fill="#be123c"
                     radius={[4, 4, 0, 0]}
                   />
@@ -126,9 +158,15 @@ export function ReportsView({
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle>Member Contribution Compliance Summary</CardTitle>
+            <CardTitle>
+              {isBn
+                ? "সদস্যদের চাঁদা পরিশোধের সারসংক্ষেপ"
+                : "Member Contribution Compliance Summary"}
+            </CardTitle>
             <CardDescription>
-              Aggregated across all recorded monthly obligations per member.
+              {isBn
+                ? "প্রতিটি সদস্যের সকল মাসের চাঁদার সমন্বিত হিসাব।"
+                : "Aggregated across all recorded monthly obligations per member."}
             </CardDescription>
           </div>
           <Button
@@ -138,48 +176,62 @@ export function ReportsView({
             disabled={memberRows.length === 0}
           >
             <Download className="h-4 w-4" />
-            Export CSV
+            {isBn ? "CSV ডাউনলোড" : "Export CSV"}
           </Button>
         </CardHeader>
         <CardContent className="p-0">
           {memberRows.length === 0 ? (
             <div className="p-5">
               <EmptyState
-                title="No contribution records yet"
-                description="Member compliance summaries appear once monthly obligations are generated."
+                title={isBn ? "কোনো চাঁদার রেকর্ড নেই" : "No contribution records yet"}
+                description={
+                  isBn
+                    ? "মাসিক চাঁদা তৈরি হলে সদস্যদের সারসংক্ষেপ এখানে দেখাবে।"
+                    : "Member compliance summaries appear once monthly obligations are generated."
+                }
               />
             </div>
           ) : (
             <TableContainer>
               <thead>
                 <tr>
-                  <Th>Member</Th>
-                  <Th className="text-right">Paid</Th>
-                  <Th className="text-right">Partial</Th>
-                  <Th className="text-right">Pending</Th>
-                  <Th className="text-right">Overdue</Th>
-                  <Th className="text-right">Total Allocated</Th>
+                  <Th>{isBn ? "সদস্য" : "Member"}</Th>
+                  <Th className="text-right">{isBn ? "পরিশোধিত" : "Paid"}</Th>
+                  <Th className="text-right">{isBn ? "আংশিক" : "Partial"}</Th>
+                  <Th className="text-right">{isBn ? "অপেক্ষমাণ" : "Pending"}</Th>
+                  <Th className="text-right">{isBn ? "বকেয়া" : "Overdue"}</Th>
+                  <Th className="text-right">{isBn ? "মোট বরাদ্দ" : "Total Allocated"}</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
+              <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
                 {memberRows.map((row) => (
                   <tr key={row.email}>
                     <Td>
-                      <div className="font-medium text-slate-900">
+                      <div className="font-medium text-slate-900 dark:text-slate-100">
                         {row.memberName}
                       </div>
-                      <div className="text-xs text-slate-500">{row.email}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {row.email.endsWith("@member.barakat.local")
+                          ? isBn
+                            ? "ইউজারনেম লগইন"
+                            : "Username login"
+                          : row.email}
+                      </div>
                     </Td>
-                    <Td className="text-right tabular-nums text-emerald-700 font-medium">
-                      {row.paidMonths}
+                    <Td className="text-right font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
+                      {formatLocalizedNumber(row.paidMonths, lang)}
                     </Td>
-                    <Td className="text-right tabular-nums">{row.partialMonths}</Td>
-                    <Td className="text-right tabular-nums">{row.pendingMonths}</Td>
-                    <Td className="text-right tabular-nums text-rose-700 font-medium">
-                      {row.overdueMonths}
+                    <Td className="text-right tabular-nums">
+                      {formatLocalizedNumber(row.partialMonths, lang)}
+                    </Td>
+                    <Td className="text-right tabular-nums">
+                      {formatLocalizedNumber(row.pendingMonths, lang)}
+                    </Td>
+                    <Td className="text-right font-medium text-rose-700 tabular-nums dark:text-rose-400">
+                      {formatLocalizedNumber(row.overdueMonths, lang)}
                     </Td>
                     <Td className="text-right font-semibold tabular-nums">
-                      {formatBdt(row.totalAllocatedPoisha)}
+                      {formatBdt(row.totalAllocatedPoisha, { locale: lang })}
                     </Td>
                   </tr>
                 ))}

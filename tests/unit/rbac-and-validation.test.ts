@@ -7,9 +7,13 @@ import {
 } from "@/lib/pagination";
 import {
   createDirectMemberSchema,
+  updateMemberDetailsSchema,
   updateMemberRoleSchema,
   usernameSchema,
 } from "@/lib/validation/member";
+import { translateFeedback } from "@/lib/i18n/feedback";
+import { formatAuditDetails, translateAuditEntity } from "@/lib/i18n/labels";
+import { submitDepositForMemberSchema } from "@/lib/validation/deposit";
 import { formatMemberRoleLabel, isAdminRole } from "@/types/domain";
 
 describe("3-tier RBAC helpers", () => {
@@ -57,6 +61,80 @@ describe("direct member creation & username validation", () => {
         newRole: "SUPER_ADMIN",
       })
     ).toThrow();
+  });
+
+  it("validates Super Admin member profile edits requiring username or email", () => {
+    const validWithUsername = updateMemberDetailsSchema.parse({
+      memberId: "11111111-1111-4111-8111-111111111111",
+      fullName: "Mahbubur Rahman",
+      username: "mahbub",
+      email: "",
+      phone: "+8801700000000",
+      address: "Sabalia, Tangail Sadar",
+    });
+    expect(validWithUsername.address).toBe("Sabalia, Tangail Sadar");
+
+    expect(() =>
+      updateMemberDetailsSchema.parse({
+        memberId: "11111111-1111-4111-8111-111111111111",
+        fullName: "No Contact",
+        username: "",
+        email: "",
+      })
+    ).toThrow();
+  });
+});
+
+describe("bilingual feedback translation", () => {
+  it("translates toast and server feedback messages to Bangla when locale is bn", () => {
+    expect(translateFeedback("Society settings saved.", "bn")).toBe(
+      "সোসাইটির সেটিংস সংরক্ষণ করা হয়েছে।"
+    );
+    expect(translateFeedback("Society settings saved.", "en")).toBe(
+      "Society settings saved."
+    );
+    expect(translateFeedback("Updated details for Karim.", "bn")).toBe(
+      "Karim-এর তথ্য সফলভাবে আপডেট হয়েছে।"
+    );
+  });
+
+  it("validates Super Admin proxy deposit inputs", () => {
+    const valid = submitDepositForMemberSchema.parse({
+      targetMemberId: "11111111-1111-4111-8111-111111111111",
+      amount: "5000.00",
+      depositDate: "2026-12-08",
+      note: "[Cash] Collected in hand",
+    });
+    expect(valid.amount).toBe("5000.00");
+
+    expect(() =>
+      submitDepositForMemberSchema.parse({
+        targetMemberId: "not-a-uuid",
+        amount: "5000.00",
+        depositDate: "2026-12-08",
+      })
+    ).toThrow();
+  });
+
+  it("formats audit metadata into human-readable Bangla and English without raw UUIDs", () => {
+    const metadata = {
+      amount: 5000,
+      bank_reference: "TNX-MAHBUB-11",
+      ledger_entry_id: "010e2460-c5f0-4b5b-a379-ffc478578021",
+      allocated_amount: 5000,
+      unallocated_credit: 0,
+    };
+
+    const bn = formatAuditDetails("DEPOSIT_APPROVED", metadata, "bn");
+    expect(bn).toContain("পরিমাণ: ৳৫,০০০");
+    expect(bn).toContain("রেফারেন্স: TNX-MAHBUB-11");
+    expect(bn).toContain("বরাদ্দ: ৳৫,০০০");
+    expect(bn).not.toContain("010e2460");
+
+    const en = formatAuditDetails("DEPOSIT_APPROVED", metadata, "en");
+    expect(en).toContain("Amount: ৳5,000");
+    expect(en).toContain("Ref: TNX-MAHBUB-11");
+    expect(translateAuditEntity("deposits", "bn")).toBe("ডিপোজিট");
   });
 });
 

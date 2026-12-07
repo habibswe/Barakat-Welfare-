@@ -98,17 +98,35 @@ function formatBangladeshiInteger(whole: number): string {
   return `${groupedRest},${lastThree}`;
 }
 
+const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"] as const;
+
+export function toBanglaDigits(value: string | number): string {
+  return String(value).replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
+}
+
+export function formatLocalizedNumber(
+  value: string | number,
+  locale: "en" | "bn" = "en"
+): string {
+  return locale === "bn" ? toBanglaDigits(value) : String(value);
+}
+
 export interface FormatBdtOptions {
   alwaysShowDecimals?: boolean;
   showPlusSign?: boolean;
+  locale?: "en" | "bn";
 }
 
 /**
- * Formats integer poisha as BDT (৳) with Bangladeshi grouping (e.g. "৳5,000", "৳1,00,000.50").
+ * Formats integer poisha as BDT (৳) with Bangladeshi grouping (e.g. "৳5,000", "৳৫,০০০").
  */
 export function formatBdt(poisha: number, options: FormatBdtOptions = {}): string {
   assertSafePoisha(poisha, "formatBdt");
-  const { alwaysShowDecimals = false, showPlusSign = false } = options;
+  const {
+    alwaysShowDecimals = false,
+    showPlusSign = false,
+    locale = "en",
+  } = options;
 
   const isNegative = poisha < 0;
   const abs = Math.abs(poisha);
@@ -120,7 +138,8 @@ export function formatBdt(poisha: number, options: FormatBdtOptions = {}): strin
     alwaysShowDecimals || frac !== 0 ? `.${String(frac).padStart(2, "0")}` : "";
 
   const prefix = isNegative ? "-৳" : showPlusSign && poisha > 0 ? "+৳" : "৳";
-  return `${prefix}${formattedWhole}${decimalSuffix}`;
+  const result = `${prefix}${formattedWhole}${decimalSuffix}`;
+  return locale === "bn" ? toBanglaDigits(result) : result;
 }
 
 /**

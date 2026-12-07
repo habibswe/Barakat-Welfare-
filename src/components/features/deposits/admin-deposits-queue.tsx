@@ -2,22 +2,26 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Eye, Search, X } from "lucide-react";
+import { Eye, PlusCircle, Search, X } from "lucide-react";
 import {
   approveDepositAction,
   rejectDepositAction,
+  submitDepositForMemberAction,
 } from "@/actions/deposits";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FieldWrapper, Input, Textarea } from "@/components/ui/input";
+import { FieldWrapper, Input, Select, Textarea } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination";
 import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate, formatMonthShort } from "@/lib/finance/dates";
-import { formatBdt } from "@/lib/finance/money";
+import { formatBdt, formatLocalizedNumber } from "@/lib/finance/money";
+import { translateFeedback } from "@/lib/i18n/feedback";
+import { translateDepositStatus } from "@/lib/i18n/labels";
 import { slicePage } from "@/lib/pagination";
 import type { DepositSummaryItem } from "@/lib/queries/financial";
 
@@ -28,14 +32,50 @@ interface ProofPreviewState {
   originalFilename: string;
 }
 
+export interface ActiveMemberOption {
+  id: string;
+  userId: string;
+  fullName: string;
+  username: string | null;
+}
+
 export function AdminDepositsQueue({
   deposits,
   currentUserId,
+  isSuperAdmin = false,
+  activeMembers = [],
+  defaultDate = "",
+  monthlyExpectedBdt = "5000.00",
 }: {
   deposits: DepositSummaryItem[];
   currentUserId: string;
+  isSuperAdmin?: boolean;
+  activeMembers?: ActiveMemberOption[];
+  defaultDate?: string;
+  monthlyExpectedBdt?: string;
 }) {
   const router = useRouter();
+  const { lang } = usePreferences();
+  const isBn = lang === "bn";
+
+  // Super Admin proxy deposit form state
+  const defaultTargetMember =
+    activeMembers.find((m) => m.userId !== currentUserId)?.id ??
+    activeMembers[0]?.id ??
+    "";
+  const [proxyMemberId, setProxyMemberId] = React.useState(defaultTargetMember);
+  const [proxyAmount, setProxyAmount] = React.useState(monthlyExpectedBdt);
+  const [proxyDate, setProxyDate] = React.useState(defaultDate);
+  const [proxyMethod, setProxyMethod] = React.useState<
+    "BANK" | "CASH" | "BKASH" | "NAGAD"
+  >("CASH");
+  const [proxyNote, setProxyNote] = React.useState("");
+  const [proxyAlert, setProxyAlert] = React.useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [submittingProxy, setSubmittingProxy] = React.useState(false);
+
   const [filter, setFilter] = React.useState<"PENDING" | "ALL">("PENDING");
   const [search, setSearch] = React.useState("");
   const [page, setPage] = React.useState(1);
@@ -93,7 +133,10 @@ export function AdminDepositsQueue({
       if (!res.ok || !data.signedUrl) {
         setActionAlert({
           tone: "error",
-          text: data.error ?? "Unable to load payment proof.",
+          text: translateFeedback(
+            data.error ?? "Unable to load payment proof.",
+            lang
+          ),
         });
         return;
       }
@@ -106,7 +149,9 @@ export function AdminDepositsQueue({
     } catch {
       setActionAlert({
         tone: "error",
-        text: "Failed to request signed proof URL.",
+        text: isBn
+          ? "পেমেন্ট স্লিপ লিংক লোড করতে ব্যর্থ হয়েছে।"
+          : "Failed to request signed proof URL.",
       });
     } finally {
       setProofLoadingId(null);
@@ -121,7 +166,7 @@ export function AdminDepositsQueue({
       const res = await approveDepositAction({ depositId: approveTarget.id });
       setActionAlert({
         tone: res.ok ? "success" : "error",
-        text: res.message,
+        text: translateFeedback(res.message, lang),
       });
       if (res.ok) {
         setApproveTarget(null);
@@ -143,7 +188,7 @@ export function AdminDepositsQueue({
       });
       setActionAlert({
         tone: res.ok ? "success" : "error",
-        text: res.message,
+        text: translateFeedback(res.message, lang),
       });
       if (res.ok) {
         setRejectTarget(null);
@@ -155,8 +200,187 @@ export function AdminDepositsQueue({
     }
   }
 
+  async function handleProxyDeposit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!proxyMemberId) return;
+    setProxyAlert(null);
+    setSubmittingProxy(true);
+    try {
+      const methodLabel =
+        proxyMethod === "BANK"
+          ? "Bank Transfer"
+          : proxyMethod === "CASH"
+          ? "Cash"
+          : proxyMethod === "BKASH"
+          ? "bKash"
+          : "Nagad";
+      const combinedNote = proxyNote.trim()
+        ? `[${methodLabel}] ${proxyNote.trim()}`
+        : `[${methodLabel}]`;
+
+      const res = await submitDepositForMemberAction({
+        targetMemberId: proxyMemberId,
+        amount: proxyAmount.trim(),
+        depositDate: proxyDate,
+        note: combinedNote,
+      });
+
+      setProxyAlert({
+        tone: res.ok ? "success" : "error",
+        text: translateFeedback(res.message, lang),
+      });
+      if (res.ok) {
+        setProxyNote("");
+        router.refresh();
+      }
+    } finally {
+      setSubmittingProxy(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
+      {isSuperAdmin && activeMembers.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <PlusCircle className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+              {isBn
+                ? "সদস্যের পক্ষে জমা এন্ট্রি (সুপার অ্যাডমিন)"
+                : "Record Deposit for Member (Super Admin)"}
+            </CardTitle>
+            <CardDescription>
+              {isBn
+                ? "যেকোনো সক্রিয় সদস্যের পক্ষে জমা এন্ট্রি দিন। অন্য সদস্যের জন্য এন্ট্রি দিলে স্বয়ংক্রিয়ভাবে অনুমোদিত হয়ে লেজারে যুক্ত হবে।"
+                : "Record a deposit on behalf of any active member. Entries for other members are auto-approved and credited to the ledger."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleProxyDeposit} className="space-y-4">
+              {proxyAlert ? (
+                <Alert tone={proxyAlert.tone}>{proxyAlert.text}</Alert>
+              ) : null}
+
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <FieldWrapper
+                  id="proxy-member"
+                  label={isBn ? "সদস্য নির্বাচন করুন" : "Select Member"}
+                  required
+                >
+                  <Select
+                    id="proxy-member"
+                    value={proxyMemberId}
+                    onChange={(e) => setProxyMemberId(e.target.value)}
+                    required
+                  >
+                    {activeMembers.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.fullName}
+                        {m.username ? ` (@${m.username})` : ""}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldWrapper>
+
+                <FieldWrapper
+                  id="proxy-amount"
+                  label={isBn ? "জমার পরিমাণ (টাকা)" : "Deposit Amount (BDT)"}
+                  required
+                >
+                  <Input
+                    id="proxy-amount"
+                    inputMode="decimal"
+                    placeholder="5000.00"
+                    value={proxyAmount}
+                    onChange={(e) => setProxyAmount(e.target.value)}
+                    required
+                  />
+                </FieldWrapper>
+
+                <FieldWrapper
+                  id="proxy-date"
+                  label={isBn ? "জমার তারিখ" : "Deposit Date"}
+                  required
+                >
+                  <Input
+                    id="proxy-date"
+                    type="date"
+                    value={proxyDate}
+                    onChange={(e) => setProxyDate(e.target.value)}
+                    required
+                  />
+                </FieldWrapper>
+
+                <FieldWrapper
+                  id="proxy-method"
+                  label={isBn ? "পেমেন্ট মাধ্যম" : "Payment Method"}
+                  required
+                >
+                  <Select
+                    id="proxy-method"
+                    value={proxyMethod}
+                    onChange={(e) =>
+                      setProxyMethod(
+                        e.target.value as "BANK" | "CASH" | "BKASH" | "NAGAD"
+                      )
+                    }
+                  >
+                    <option value="CASH">
+                      {isBn ? "নগদ / হাতে-হাতে" : "Cash / Hand-to-Hand"}
+                    </option>
+                    <option value="BANK">
+                      {isBn ? "ব্যাংক ট্রান্সফার" : "Bank Transfer"}
+                    </option>
+                    <option value="BKASH">{isBn ? "বিকাশ" : "bKash"}</option>
+                    <option value="NAGAD">
+                      {isBn ? "নগদ (মোবাইল)" : "Nagad"}
+                    </option>
+                  </Select>
+                </FieldWrapper>
+              </div>
+
+              {proxyMethod === "BKASH" || proxyMethod === "NAGAD" ? (
+                <Alert
+                  tone="warning"
+                  title={
+                    isBn
+                      ? "মোবাইল ব্যাংকিং চার্জ নীতিমালা"
+                      : "Mobile Banking Charge Policy"
+                  }
+                >
+                  {isBn
+                    ? "বিকাশ বা নগদে টাকা পাঠালে অবশ্যই ক্যাশ-আউট / ট্রান্সফার খরচসহ পাঠাতে হবে, যাতে সমিতির নিট জমা পূর্ণ থাকে।"
+                    : "When sending via bKash or Nagad, the sender must include cash-out / transfer charges so the net deposit remains full."}
+                </Alert>
+              ) : null}
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <FieldWrapper
+                    id="proxy-note"
+                    label={isBn ? "নোট (ঐচ্ছিক)" : "Note (Optional)"}
+                  >
+                    <Input
+                      id="proxy-note"
+                      placeholder={
+                        isBn
+                          ? "যেমন: হাতে নগদ সংগ্রহ / ব্রাঞ্চের নাম"
+                          : "e.g. Collected in cash / branch details"
+                      }
+                      value={proxyNote}
+                      onChange={(e) => setProxyNote(e.target.value)}
+                    />
+                  </FieldWrapper>
+                </div>
+                <Button type="submit" isLoading={submittingProxy}>
+                  {isBn ? "সদস্যের পক্ষে জমা দিন" : "Record Member Deposit"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {actionAlert ? (
         <Alert tone={actionAlert.tone}>{actionAlert.text}</Alert>
       ) : null}
@@ -164,11 +388,13 @@ export function AdminDepositsQueue({
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle>Deposit Verification Queue</CardTitle>
+            <CardTitle>
+              {isBn ? "ডিপোজিট যাচাই কিউ" : "Deposit Verification Queue"}
+            </CardTitle>
             <CardDescription>
-              Review uploaded deposit slips before approving. Self-approval is
-              strictly prohibited; the second administrator must review your
-              deposits.
+              {isBn
+                ? "অনুমোদনের আগে জমার তথ্য যাচাই করুন। নিজের জমা নিজে অনুমোদন করা নিষিদ্ধ।"
+                : "Verify deposit records before approving. Self-approval is strictly prohibited."}
             </CardDescription>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -180,7 +406,9 @@ export function AdminDepositsQueue({
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Search member or ref..."
+                placeholder={
+                  isBn ? "সদস্য বা রেফ খুঁজুন..." : "Search member or ref..."
+                }
                 className="h-9 pl-8 sm:w-52"
                 aria-label="Search deposits"
               />
@@ -194,7 +422,9 @@ export function AdminDepositsQueue({
                   setPage(1);
                 }}
               >
-                Pending ({pendingCount})
+                {isBn
+                  ? `অপেক্ষমাণ (${formatLocalizedNumber(pendingCount, lang)})`
+                  : `Pending (${pendingCount})`}
               </Button>
               <Button
                 size="sm"
@@ -204,7 +434,9 @@ export function AdminDepositsQueue({
                   setPage(1);
                 }}
               >
-                All ({deposits.length})
+                {isBn
+                  ? `সকল (${formatLocalizedNumber(deposits.length, lang)})`
+                  : `All (${deposits.length})`}
               </Button>
             </div>
           </div>
@@ -215,32 +447,40 @@ export function AdminDepositsQueue({
               <EmptyState
                 title={
                   filter === "PENDING"
-                    ? "No pending deposits"
+                    ? isBn
+                      ? "কোনো অপেক্ষমাণ ডিপোজিট নেই"
+                      : "No pending deposits"
+                    : isBn
+                    ? "এখনো কোনো ডিপোজিট নেই"
                     : "No deposits recorded yet"
                 }
-                description="Submitted member deposits awaiting verification will appear here."
+                description={
+                  isBn
+                    ? "সদস্যদের জমা করা ডিপোজিট যাচাইয়ের জন্য এখানে আসবে।"
+                    : "Submitted member deposits awaiting verification will appear here."
+                }
               />
             </div>
           ) : (
             <>
-              <div className="divide-y divide-slate-200 sm:hidden">
+              <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
                 {displayed.map((d) => {
                   const isOwnSubmission = d.submittedBy === currentUserId;
                   return (
                     <div key={d.id} className="space-y-3 p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate font-medium text-slate-900">
+                          <p className="truncate font-medium text-slate-900 dark:text-slate-100">
                             {d.memberName}
                           </p>
-                          <p className="text-xs text-slate-500">
-                            {formatDhakaDate(d.depositDate)} ·{" "}
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {formatDhakaDate(d.depositDate, lang)} ·{" "}
                             <span className="font-mono">{d.bankReference}</span>
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="font-semibold text-slate-900 tabular-nums">
-                            {formatBdt(d.amountPoisha)}
+                          <p className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                            {formatBdt(d.amountPoisha, { locale: lang })}
                           </p>
                           <Badge
                             tone={
@@ -251,18 +491,20 @@ export function AdminDepositsQueue({
                                 : "warning"
                             }
                           >
-                            {d.status}
+                            {translateDepositStatus(d.status, lang)}
                           </Badge>
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
                         {d.requestedAllocations.length === 0
-                          ? "Unallocated credit"
+                          ? isBn
+                            ? "অবরাদ্দকৃত ক্রেডিট"
+                            : "Unallocated credit"
                           : d.requestedAllocations
                               .map(
                                 (a) =>
-                                  `${formatMonthShort(a.year, a.month)}: ৳${a.amount}`
+                                  `${formatMonthShort(a.year, a.month, lang)}: ৳${formatLocalizedNumber(a.amount, lang)}`
                               )
                               .join(", ")}
                       </p>
@@ -276,16 +518,20 @@ export function AdminDepositsQueue({
                             onClick={() => handleViewProof(d.id)}
                           >
                             <Eye className="h-3.5 w-3.5" />
-                            View Slip
+                            {isBn ? "স্লিপ দেখুন" : "View Slip"}
                           </Button>
                         ) : (
-                          <span className="text-xs text-slate-400">No slip</span>
+                          <span className="text-xs text-slate-400">
+                            {isBn ? "স্লিপ নেই" : "No slip"}
+                          </span>
                         )}
 
                         {d.status === "PENDING" ? (
                           isOwnSubmission ? (
-                            <span className="text-xs text-amber-700">
-                              Other admin must review
+                            <span className="text-xs text-amber-700 dark:text-amber-400">
+                              {isBn
+                                ? "অন্য অ্যাডমিন যাচাই করবেন"
+                                : "Other admin must review"}
                             </span>
                           ) : (
                             <div className="flex gap-2">
@@ -294,7 +540,7 @@ export function AdminDepositsQueue({
                                 variant="primary"
                                 onClick={() => setApproveTarget(d)}
                               >
-                                Approve
+                                {isBn ? "অনুমোদন" : "Approve"}
                               </Button>
                               <Button
                                 size="sm"
@@ -304,13 +550,13 @@ export function AdminDepositsQueue({
                                   setRejectTarget(d);
                                 }}
                               >
-                                Reject
+                                {isBn ? "বাতিল" : "Reject"}
                               </Button>
                             </div>
                           )
                         ) : (
-                          <span className="text-xs text-slate-500">
-                            {d.reviewedByName ?? "Reviewed"}
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
+                            {d.reviewedByName ?? (isBn ? "পর্যালোচিত" : "Reviewed")}
                           </span>
                         )}
                       </div>
@@ -323,48 +569,52 @@ export function AdminDepositsQueue({
                 <TableContainer>
                   <thead>
                     <tr>
-                      <Th>Member</Th>
-                      <Th>Date &amp; Ref</Th>
-                      <Th className="text-right">Amount</Th>
-                      <Th>Intended Months</Th>
-                      <Th>Proof</Th>
-                      <Th>Status</Th>
-                      <Th className="text-right">Actions</Th>
+                      <Th>{isBn ? "সদস্য" : "Member"}</Th>
+                      <Th>{isBn ? "তারিখ ও রেফ" : "Date & Ref"}</Th>
+                      <Th className="text-right">{isBn ? "পরিমাণ" : "Amount"}</Th>
+                      <Th>{isBn ? "বরাদ্দ / ক্রেডিট" : "Intended Months"}</Th>
+                      <Th>{isBn ? "স্লিপ" : "Proof"}</Th>
+                      <Th>{isBn ? "অবস্থা" : "Status"}</Th>
+                      <Th className="text-right">{isBn ? "অ্যাকশন" : "Actions"}</Th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
                     {displayed.map((d) => {
                       const isOwnSubmission = d.submittedBy === currentUserId;
                       return (
                         <tr key={d.id}>
                           <Td>
-                            <div className="font-medium text-slate-900">
+                            <div className="font-medium text-slate-900 dark:text-slate-100">
                               {d.memberName}
                             </div>
-                            <div className="text-xs text-slate-500">
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
                               {d.memberEmail.endsWith("@member.barakat.local")
-                                ? "Username login"
+                                ? isBn
+                                  ? "ইউজারনেম লগইন"
+                                  : "Username login"
                                 : d.memberEmail}
                             </div>
                           </Td>
                           <Td>
                             <div className="whitespace-nowrap">
-                              {formatDhakaDate(d.depositDate)}
+                              {formatDhakaDate(d.depositDate, lang)}
                             </div>
-                            <div className="font-mono text-xs text-slate-500">
+                            <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
                               {d.bankReference}
                             </div>
                           </Td>
                           <Td className="text-right font-semibold tabular-nums">
-                            {formatBdt(d.amountPoisha)}
+                            {formatBdt(d.amountPoisha, { locale: lang })}
                           </Td>
-                          <Td className="text-xs text-slate-600">
+                          <Td className="text-xs text-slate-600 dark:text-slate-400">
                             {d.requestedAllocations.length === 0
-                              ? "Unallocated credit"
+                              ? isBn
+                                ? "অবরাদ্দকৃত ক্রেডিট"
+                                : "Unallocated credit"
                               : d.requestedAllocations
                                   .map(
                                     (a) =>
-                                      `${formatMonthShort(a.year, a.month)}: ৳${a.amount}`
+                                      `${formatMonthShort(a.year, a.month, lang)}: ৳${formatLocalizedNumber(a.amount, lang)}`
                                   )
                                   .join(", ")}
                           </Td>
@@ -377,10 +627,12 @@ export function AdminDepositsQueue({
                                 onClick={() => handleViewProof(d.id)}
                               >
                                 <Eye className="h-3.5 w-3.5" />
-                                View Slip
+                                {isBn ? "স্লিপ দেখুন" : "View Slip"}
                               </Button>
                             ) : (
-                              <span className="text-xs text-slate-400">None</span>
+                              <span className="text-xs text-slate-400">
+                                {isBn ? "নেই" : "None"}
+                              </span>
                             )}
                           </Td>
                           <Td>
@@ -393,14 +645,16 @@ export function AdminDepositsQueue({
                                   : "warning"
                               }
                             >
-                              {d.status}
+                              {translateDepositStatus(d.status, lang)}
                             </Badge>
                           </Td>
                           <Td className="text-right">
                             {d.status === "PENDING" ? (
                               isOwnSubmission ? (
-                                <span className="text-xs text-amber-700">
-                                  Other admin must review
+                                <span className="text-xs text-amber-700 dark:text-amber-400">
+                                  {isBn
+                                    ? "অন্য অ্যাডমিন যাচাই করবেন"
+                                    : "Other admin must review"}
                                 </span>
                               ) : (
                                 <div className="flex justify-end gap-2">
@@ -409,7 +663,7 @@ export function AdminDepositsQueue({
                                     variant="primary"
                                     onClick={() => setApproveTarget(d)}
                                   >
-                                    Approve
+                                    {isBn ? "অনুমোদন" : "Approve"}
                                   </Button>
                                   <Button
                                     size="sm"
@@ -419,13 +673,13 @@ export function AdminDepositsQueue({
                                       setRejectTarget(d);
                                     }}
                                   >
-                                    Reject
+                                    {isBn ? "বাতিল" : "Reject"}
                                   </Button>
                                 </div>
                               )
                             ) : (
-                              <span className="text-xs text-slate-500">
-                                {d.reviewedByName ?? "Reviewed"}
+                              <span className="text-xs text-slate-500 dark:text-slate-400">
+                                {d.reviewedByName ?? (isBn ? "পর্যালোচিত" : "Reviewed")}
                               </span>
                             )}
                           </Td>
@@ -449,17 +703,17 @@ export function AdminDepositsQueue({
       {/* Approve Confirmation Dialog */}
       <ConfirmDialog
         open={Boolean(approveTarget)}
-        title="Approve Member Deposit"
+        title={isBn ? "সদস্যের ডিপোজিট অনুমোদন করুন" : "Approve Member Deposit"}
         description={
           approveTarget
-            ? `Approve ${formatBdt(
-                approveTarget.amountPoisha
-              )} from ${approveTarget.memberName} (Ref: ${
-                approveTarget.bankReference
-              })? This atomically creates one verified ledger credit and applies intended allocations.`
+            ? isBn
+              ? `${approveTarget.memberName}-এর ${formatBdt(approveTarget.amountPoisha, { locale: lang })} (রেফ: ${approveTarget.bankReference}) অনুমোদন করবেন? এতে লেজারে যাচাইকৃত জমা যুক্ত হবে।`
+              : `Approve ${formatBdt(approveTarget.amountPoisha)} from ${approveTarget.memberName} (Ref: ${approveTarget.bankReference})? This atomically creates one verified ledger credit and applies intended allocations.`
             : ""
         }
-        confirmLabel="Approve & Credit Ledger"
+        confirmLabel={
+          isBn ? "অনুমোদন ও লেজারে যোগ করুন" : "Approve & Credit Ledger"
+        }
         isSubmitting={processing}
         onConfirm={confirmApprove}
         onCancel={() => setApproveTarget(null)}
@@ -468,15 +722,15 @@ export function AdminDepositsQueue({
       {/* Reject Confirmation Dialog */}
       <ConfirmDialog
         open={Boolean(rejectTarget)}
-        title="Reject Deposit Submission"
+        title={isBn ? "ডিপোজিট বাতিল করুন" : "Reject Deposit Submission"}
         description={
           rejectTarget
-            ? `Reject ${formatBdt(
-                rejectTarget.amountPoisha
-              )} from ${rejectTarget.memberName}? Rejected deposits never alter the verified ledger balance.`
+            ? isBn
+              ? `${rejectTarget.memberName}-এর ${formatBdt(rejectTarget.amountPoisha, { locale: lang })} বাতিল করবেন? বাতিল ডিপোজিট ব্যালেন্সে প্রভাব ফেলে না।`
+              : `Reject ${formatBdt(rejectTarget.amountPoisha)} from ${rejectTarget.memberName}? Rejected deposits never alter the verified ledger balance.`
             : ""
         }
-        confirmLabel="Reject Deposit"
+        confirmLabel={isBn ? "ডিপোজিট বাতিল করুন" : "Reject Deposit"}
         variant="danger"
         isSubmitting={processing}
         onConfirm={confirmReject}
@@ -484,13 +738,17 @@ export function AdminDepositsQueue({
       >
         <FieldWrapper
           id="rejection-reason"
-          label="Rejection reason"
+          label={isBn ? "বাতিলের কারণ" : "Rejection reason"}
           required
         >
           <Textarea
             id="rejection-reason"
             rows={3}
-            placeholder="Explain why the slip or bank reference could not be verified"
+            placeholder={
+              isBn
+                ? "কেন এই ডিপোজিট বাতিল করা হচ্ছে তা লিখুন"
+                : "Explain why this deposit could not be verified"
+            }
             value={rejectionReason}
             onChange={(e) => setRejectionReason(e.target.value)}
             required
@@ -498,64 +756,66 @@ export function AdminDepositsQueue({
         </FieldWrapper>
       </ConfirmDialog>
 
-      {/* Admin-Only Short-Lived Signed Proof Viewer Modal */}
+      {/* Proof Viewer Modal */}
       {proofPreview ? (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Deposit Proof Viewer"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 dark:bg-slate-950/80"
         >
-          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   {proofPreview.originalFilename}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Private signed URL expires in 60 seconds. Access logged.
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {isBn
+                    ? "প্রাইভেট লিংক ৬০ সেকেন্ড পর মেয়াদোত্তীর্ণ হবে।"
+                    : "Private signed URL expires in 60 seconds. Access logged."}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setProofPreview(null)}
                 aria-label="Close proof viewer"
-                className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-auto bg-slate-100 p-4">
+            <div className="flex-1 overflow-auto bg-slate-100 p-4 dark:bg-slate-950">
               {proofPreview.mimeType === "application/pdf" ? (
                 <iframe
                   src={proofPreview.signedUrl}
                   title={proofPreview.originalFilename}
-                  className="h-[65vh] w-full rounded-lg border border-slate-200 bg-white"
+                  className="h-[65vh] w-full rounded-lg border border-slate-200 bg-white dark:border-slate-800"
                 />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={proofPreview.signedUrl}
                   alt={proofPreview.originalFilename}
-                  className="mx-auto max-h-[65vh] rounded-lg border border-slate-200 object-contain"
+                  className="mx-auto max-h-[65vh] rounded-lg border border-slate-200 object-contain dark:border-slate-800"
                 />
               )}
             </div>
-            <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3">
+            <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 dark:border-slate-800">
               <a
                 href={proofPreview.signedUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs font-medium text-emerald-700 hover:underline"
+                className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
               >
-                Open in new tab
+                {isBn ? "নতুন ট্যাবে খুলুন" : "Open in new tab"}
               </a>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => setProofPreview(null)}
               >
-                Close
+                {isBn ? "বন্ধ করুন" : "Close"}
               </Button>
             </div>
           </div>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireAdminContext } from "@/lib/auth/guards";
 import { formatMonthShort } from "@/lib/finance/dates";
 import { addPoisha, subtractPoisha } from "@/lib/finance/money";
+import { getServerLocale } from "@/lib/i18n/server";
 import {
   getContributionsForGroup,
   getLedgerTransactions,
@@ -17,7 +18,11 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminReportsPage() {
-  const ctx = await requireAdminContext();
+  const [ctx, lang] = await Promise.all([
+    requireAdminContext(),
+    getServerLocale(),
+  ]);
+  const isBn = lang === "bn";
   const [ledger, contributions] = await Promise.all([
     getLedgerTransactions(ctx.groupId, 500),
     getContributionsForGroup(ctx.groupId),
@@ -55,7 +60,7 @@ export default async function AdminReportsPage() {
       const m = Number.parseInt(mStr ?? "1", 10);
       return {
         periodKey: key,
-        label: formatMonthShort(y, m),
+        label: formatMonthShort(y, m, lang),
         depositsPoisha: vals.depositsPoisha,
         expensesPoisha: vals.expensesPoisha,
         netPoisha: subtractPoisha(vals.depositsPoisha, vals.expensesPoisha),
@@ -93,11 +98,13 @@ export default async function AdminReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Financial Reports
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          {isBn ? "আর্থিক রিপোর্ট" : "Financial Reports"}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Monthly inflows, net expenses, and member contribution compliance.
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {isBn
+            ? "মাসিক আয়, নিট খরচ এবং সদস্যদের চাঁদা পরিশোধের হার।"
+            : "Monthly inflows, net expenses, and member contribution compliance."}
         </p>
       </div>
 

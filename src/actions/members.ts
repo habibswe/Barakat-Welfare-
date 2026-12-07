@@ -10,11 +10,14 @@ import {
   adminResetPasswordSchema,
   createDirectMemberSchema,
   inviteMemberSchema,
+  updateCommitteeRoleSchema,
   updateGroupSettingsSchema,
+  updateMemberDetailsSchema,
   updateMemberRoleSchema,
   updateMemberStatusSchema,
   updateProfileSchema,
 } from "@/lib/validation/member";
+import type { CommitteeRole } from "@/types/domain";
 
 export interface ActionResult {
   ok: boolean;
@@ -24,6 +27,7 @@ export interface ActionResult {
 export async function updateProfileAction(input: {
   fullName: string;
   phone?: string;
+  address?: string;
 }): Promise<ActionResult> {
   const ctx = await requireMemberContext();
   const parsed = updateProfileSchema.safeParse(input);
@@ -40,6 +44,7 @@ export async function updateProfileAction(input: {
     .update({
       full_name: parsed.data.fullName,
       phone: parsed.data.phone || null,
+      address: parsed.data.address || null,
     })
     .eq("id", ctx.userId);
 
@@ -449,9 +454,185 @@ export async function resetMemberPasswordAction(input: {
   };
 }
 
+export async function updateMemberDetailsAction(input: {
+  memberId: string;
+  fullName: string;
+  username?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+}): Promise<ActionResult> {
+  const ctx = await requireSuperAdminContext();
+  const parsed = updateMemberDetailsSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Invalid member details",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const adminClient = createSupabaseAdminClient();
+
+  const { data: target } = await adminClient
+    .from("group_members")
+    .select("id, user_id")
+    .eq("id", parsed.data.memberId)
+    .eq("group_id", ctx.groupId)
+    .maybeSingle();
+
+  if (!target) {
+    return { ok: false, message: "Member not found." };
+  }
+
+  const cleanUsername =
+    parsed.data.username && parsed.data.username.length > 0
+      ? parsed.data.username
+      : null;
+
+  if (cleanUsername) {
+    const { data: existingUsername } = await adminClient
+      .from("profiles")
+      .select("id")
+      .ilike("username", cleanUsername)
+      .neq("id", target.user_id)
+      .maybeSingle();
+
+    if (existingUsername) {
+      return {
+        ok: false,
+        message: `Username "${cleanUsername}" is already taken.`,
+      };
+    }
+  }
+
+  const effectiveEmail =
+    parsed.data.email && parsed.data.email.length > 0
+      ? parsed.data.email
+      : cleanUsername
+      ? `${cleanUsername}@member.barakat.local`
+      : "";
+
+  if (!effectiveEmail) {
+    return {
+      ok: false,
+      message: "Email is required when no username is set.",
+    };
+  }
+
+  const { data: existingEmailProfile } = await adminClient
+    .from("profiles")
+    .select("id")
+    .ilike("email", effectiveEmail)
+    .neq("id", target.user_id)
+    .maybeSingle();
+
+  if (existingEmailProfile) {
+    return {
+      ok: false,
+      message: `Email "${effectiveEmail}" is already registered to another user.`,
+    };
+  }
+
+  const cleanPhone =
+    parsed.data.phone && parsed.data.phone.length > 0 ? parsed.data.phone : null;
+  const cleanAddress =
+    parsed.data.address && parsed.data.address.length > 0
+      ? parsed.data.address
+      : null;
+
+  const { error: authUpdateErr } = await adminClient.auth.admin.updateUserById(
+    target.user_id,
+    {
+      email: effectiveEmail,
+      email_confirm: true,
+      user_metadata: {
+        full_name: parsed.data.fullName,
+        phone: cleanPhone,
+        username: cleanUsername,
+      },
+    }
+  );
+
+  if (authUpdateErr) {
+    return { ok: false, message: authUpdateErr.message };
+  }
+
+  const { error: profileUpdateErr } = await adminClient
+    .from("profiles")
+    .update({
+      full_name: parsed.data.fullName,
+      username: cleanUsername,
+      email: effectiveEmail,
+      phone: cleanPhone,
+      address: cleanAddress,
+    })
+    .eq("id", target.user_id);
+
+  if (profileUpdateErr) {
+    return { ok: false, message: profileUpdateErr.message };
+  }
+
+  await supabase.rpc("log_admin_audit_event", {
+    p_group_id: ctx.groupId,
+    p_action: "MEMBER_DETAILS_UPDATED",
+    p_entity_type: "group_members",
+    p_entity_id: target.id,
+    p_metadata: {
+      full_name: parsed.data.fullName,
+      username: cleanUsername,
+      has_real_email: !effectiveEmail.endsWith("@member.barakat.local"),
+    },
+  });
+
+  revalidatePath("/admin/members");
+  revalidatePath("/statement");
+  revalidatePath("/constitution");
+  revalidatePath("/contributions");
+  revalidatePath("/dashboard");
+  revalidatePath("/profile");
+
+  return {
+    ok: true,
+    message: `Updated details for ${parsed.data.fullName}.`,
+  };
+}
+
+export async function updateCommitteeRoleAction(input: {
+  memberId: string;
+  committeeRole: CommitteeRole;
+}): Promise<ActionResult> {
+  await requireSuperAdminContext();
+  const parsed = updateCommitteeRoleSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Invalid committee position request",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("update_committee_role", {
+    p_member_id: parsed.data.memberId,
+    p_committee_role: parsed.data.committeeRole,
+  });
+
+  if (error) {
+    return { ok: false, message: error.message };
+  }
+
+  revalidatePath("/admin/members");
+  revalidatePath("/constitution");
+  return {
+    ok: true,
+    message: "Committee position updated.",
+  };
+}
+
 export async function updateGroupSettingsAction(input: {
   name: string;
   monthlyContributionAmount: string;
+  monthlyDueDay?: number;
 }): Promise<ActionResult> {
   const ctx = await requireSuperAdminContext();
   const parsed = updateGroupSettingsSchema.safeParse(input);
@@ -481,6 +662,7 @@ export async function updateGroupSettingsAction(input: {
     p_group_id: ctx.groupId,
     p_name: parsed.data.name,
     p_monthly_contribution_amount: poishaToDecimalString(poisha),
+    p_monthly_due_day: parsed.data.monthlyDueDay,
   });
 
   if (error) {
@@ -490,5 +672,6 @@ export async function updateGroupSettingsAction(input: {
   revalidatePath("/admin/settings");
   revalidatePath("/admin/dashboard");
   revalidatePath("/dashboard");
+  revalidatePath("/constitution");
   return { ok: true, message: "Society settings saved." };
 }

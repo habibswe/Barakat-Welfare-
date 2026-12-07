@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { requireMemberContext } from "@/lib/auth/guards";
 import { getDhakaToday } from "@/lib/finance/dates";
 import { poishaToDecimalString } from "@/lib/finance/money";
+import { getServerLocale } from "@/lib/i18n/server";
 import {
   ensureCurrentMonthContributions,
-  getContributionsForGroup,
   getGroupFinancialSummary,
   getMemberOwnDeposits,
 } from "@/lib/queries/financial";
@@ -15,28 +15,17 @@ export const metadata: Metadata = {
 };
 
 export default async function SubmitDepositPage() {
-  const ctx = await requireMemberContext();
+  const [ctx, lang] = await Promise.all([
+    requireMemberContext(),
+    getServerLocale(),
+  ]);
+  const isBn = lang === "bn";
   await ensureCurrentMonthContributions(ctx.groupId);
 
-  const [summary, allContributions, ownDeposits] = await Promise.all([
+  const [summary, ownDeposits] = await Promise.all([
     getGroupFinancialSummary(ctx.groupId),
-    getContributionsForGroup(ctx.groupId),
     getMemberOwnDeposits(ctx.groupId, ctx.memberId),
   ]);
-
-  const unpaidMonths = allContributions
-    .filter((c) => c.memberId === ctx.memberId && c.remainingPoisha > 0)
-    .sort((a, b) =>
-      a.periodYear !== b.periodYear
-        ? a.periodYear - b.periodYear
-        : a.periodMonth - b.periodMonth
-    )
-    .map((c) => ({
-      year: c.periodYear,
-      month: c.periodMonth,
-      remainingPoisha: c.remainingPoisha,
-      derivedStatus: c.derivedStatus,
-    }));
 
   const today = getDhakaToday();
   const expectedBdt = poishaToDecimalString(
@@ -46,22 +35,20 @@ export default async function SubmitDepositPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Submit Deposit
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          {isBn ? "ডিপোজিট জমা দিন" : "Submit Deposit"}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Record a bank deposit and attach your payment slip for administrator
-          verification.
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {isBn
+            ? "অ্যাডমিন যাচাইয়ের জন্য আপনার জমার তথ্য রেকর্ড করুন।"
+            : "Record a deposit for administrator verification."}
         </p>
       </div>
 
       <SubmitDepositView
         defaultDate={today.isoDate}
-        defaultYear={today.year}
-        defaultMonth={today.month}
         monthlyExpectedBdt={expectedBdt}
         ownDeposits={ownDeposits}
-        unpaidMonths={unpaidMonths}
       />
     </div>
   );

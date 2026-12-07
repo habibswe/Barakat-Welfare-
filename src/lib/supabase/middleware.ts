@@ -3,9 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getPublicSupabaseEnv } from "@/lib/env";
 
 const PUBLIC_AUTH_PATHS = new Set([
+  "/",
   "/login",
   "/forgot-password",
   "/auth/callback",
+  "/docs/user-guide.html",
 ]);
 
 function isPublicPath(pathname: string): boolean {

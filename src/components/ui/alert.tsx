@@ -8,19 +8,23 @@ const TONE_STYLES: Record<
   { container: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   info: {
-    container: "border-sky-200 bg-sky-50 text-sky-900",
+    container:
+      "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/50 dark:text-sky-200",
     icon: Info,
   },
   success: {
-    container: "border-emerald-200 bg-emerald-50 text-emerald-900",
+    container:
+      "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200",
     icon: CheckCircle2,
   },
   warning: {
-    container: "border-amber-200 bg-amber-50 text-amber-900",
+    container:
+      "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-200",
     icon: TriangleAlert,
   },
   error: {
-    container: "border-rose-200 bg-rose-50 text-rose-900",
+    container:
+      "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200",
     icon: AlertCircle,
   },
 };

@@ -76,7 +76,7 @@
 
 ### A. Middleware / Proxy & Auth Flow
 - [`src/proxy.ts`](src/proxy.ts) → delegates to `updateSession()` in [`src/lib/supabase/middleware.ts`](src/lib/supabase/middleware.ts).
-- **Public / Bypass paths:** `/api/health`, `/manifest.webmanifest`, `/sw.js`, `/login`, `/forgot-password`, `/auth/callback`, `/_next*`, `/favicon*`, `/icon*`, `/apple-icon*`, `/logo.png`.
+- **Public / Bypass paths:** `/`, `/docs/user-guide.html`, `/api/health`, `/manifest.webmanifest`, `/sw.js`, `/login`, `/forgot-password`, `/auth/callback`, `/_next*`, `/favicon*`, `/icon*`, `/apple-icon*`, `/logo.png`.
 - **Loop protection:** Authenticated users visiting `/login?error=...` are **not** redirected back to `/` (`!hasLoginError`), preventing `/` ↔ `/login` 307 redirect loops. [`src/app/page.tsx`](src/app/page.tsx) calls `requireMemberContext()` and routes `isAdminRole(ctx.role)` to `/admin/dashboard`.
 - **Role/Context guards:** [`src/lib/auth/guards.ts`](src/lib/auth/guards.ts) provides `getAuthContext()`, `requireMemberContext()`, `requireAdminContext()`, `requireSuperAdminContext()`, and API guards (`requireMemberApiContext`, `requireAdminApiContext`, `requireSuperAdminApiContext`).
 
@@ -91,33 +91,34 @@
 - `/contributions` — Personal summary strip, "All Members / My Contributions" filter, month/year filter, unallocated credit allocator
 - `/transactions` — Server-paginated (`25/page`) & searchable verified ledger entries & society expenses (responsive cards on mobile)
 - `/statement` — Official print-ready A4 Monthly Statement (Previous, This Month, Total, Deposit Date, In Words, President/Secretary/Treasurer signature block) accessible to all members & admins
-- `/submit-deposit` — Submit deposit + 1-click "Fill unpaid" month prefill + proof slip upload (`POST /api/deposits`)
+- `/constitution` — Bilingual (Bangla / English) printable Society Constitution & Policies page covering Articles 1–11, member-proposed bylaws (principal-only refund on cancellation, bKash/Nagad fee rule), and live Executive Committee roster
+- `/submit-deposit` — Submit deposit + Payment Method selector (`Bank Transfer`, `Cash`, `bKash`, `Nagad` with mobile banking fee notice) + 1-click "Fill unpaid" month prefill (`POST /api/deposits`)
 - `/profile` — Display username/email/role/status badge, update name/phone & change password
 - `error.tsx` — Graceful connection/query error boundary
 
 ### D. Admin Portal (`src/app/(admin)/admin/`)
 - `/admin/dashboard` — Society-wide KPIs, pending queue, financial overview
-- `/admin/deposits` — Review pending deposits, view proof via admin-only signed URL, approve or reject
+- `/admin/deposits` — Review pending deposits, view proof via admin-only signed URL, approve or reject; `SUPER_ADMIN` can also record deposits on behalf of any active member (`submitDepositForMemberAction`, auto-approved when entered for another member)
 - `/admin/expenses` — Post society expenses (`POST /api/expenses` with optional receipt) and reverse erroneous expenses
-- `/admin/members` — `SUPER_ADMIN`: Dual onboarding tabs (**Username & Password** direct creation + **Email Invite**), role toggle (`ADMIN` ↔ `MEMBER`), status toggle, resend invite, reset password; `ADMIN`: Read-only member directory
+- `/admin/members` — `SUPER_ADMIN`: Dual onboarding tabs (**Username & Password** direct creation + **Email Invite**), side-by-side Access & Committee selector, Three-Dot (`⋮`) actions menu (`Edit Details` for name/username/email/phone/address, `Resend Invitation`, `Reset Password`, `Make Admin / Make Member`, `Activate / Deactivate`), 6+ months due review badge, verified principal column; `ADMIN`: Read-only member directory
 - `/admin/reports` — Financial reporting, cashflow chart (`recharts`), CSV export
 - `/admin/reconciliation` — Record immutable bank statement balance vs. ledger balance snapshots
 - `/admin/audit-logs` — Server-paginated (`25/page`) & filterable immutable audit log viewer
-- `/admin/settings` — `SUPER_ADMIN`: Edit society name & monthly target; `ADMIN`: Read-only view
+- `/admin/settings` — `SUPER_ADMIN`: Edit society name, monthly target & monthly due day (`default: 20`); `ADMIN`: Read-only view
 - `error.tsx` — Graceful error boundary
 
 ### E. API Route Handlers (`src/app/api/`)
 - `GET /api/health` — Public/cron keepalive endpoint (optional `CRON_SECRET` Bearer guard) running a lightweight `groups` head/count check to prevent hosted Supabase free-tier auto-pausing
-- `POST /api/deposits` — Validates form/file, uploads proof to `payment-proofs`, calls `submit_deposit` RPC
+- `POST /api/deposits` — Validates deposit form (+ optional payment proof upload to `payment-proofs`) and calls `submit_deposit` RPC
 - `GET /api/admin/deposits/[depositId]/proof` — Admin/Super Admin signed URL (60s, audit logged)
 - `POST /api/expenses` — Admin/Super Admin expense creation + `post_expense` RPC
 - `GET /api/expenses/[expenseId]/receipt` — Member-accessible receipt download/redirect
 
 ### F. Server Actions (`src/actions/`)
 - `auth.ts`: `signInWithIdentifierAction`, `signOutAction`
-- `deposits.ts`: `approveDepositAction`, `rejectDepositAction`, `allocateCreditAction`
+- `deposits.ts`: `approveDepositAction`, `rejectDepositAction`, `allocateCreditAction`, `submitDepositForMemberAction` (`SUPER_ADMIN`)
 - `expenses.ts`: `reverseExpenseAction`
-- `members.ts`: `updateProfileAction`, `inviteMemberAction` (`SUPER_ADMIN`), `createDirectMemberAction` (`SUPER_ADMIN`), `resendInviteAction` (`SUPER_ADMIN`), `updateMemberStatusAction` (`SUPER_ADMIN`), `updateMemberRoleAction` (`SUPER_ADMIN`), `resetMemberPasswordAction` (`SUPER_ADMIN`), `updateGroupSettingsAction` (`SUPER_ADMIN`)
+- `members.ts`: `updateProfileAction`, `inviteMemberAction` (`SUPER_ADMIN`), `createDirectMemberAction` (`SUPER_ADMIN`), `resendInviteAction` (`SUPER_ADMIN`), `updateMemberDetailsAction` (`SUPER_ADMIN`), `updateMemberStatusAction` (`SUPER_ADMIN`), `updateMemberRoleAction` (`SUPER_ADMIN`), `updateCommitteeRoleAction` (`SUPER_ADMIN`), `resetMemberPasswordAction` (`SUPER_ADMIN`), `updateGroupSettingsAction` (`SUPER_ADMIN`)
 - `reconciliation.ts`: `recordReconciliationAction`
 
 ---
@@ -131,6 +132,10 @@
 4. [`0004_storage_policies.sql`](supabase/migrations/0004_storage_policies.sql) — `payment-proofs` & `expense-receipts` buckets + RLS
 5. [`0005_schema_grants.sql`](supabase/migrations/0005_schema_grants.sql) — Role `GRANT`s for `anon`, `authenticated`, `service_role`
 6. [`0006_super_admin_and_usernames.sql`](supabase/migrations/0006_super_admin_and_usernames.sql) — 3-tier `SUPER_ADMIN`/`ADMIN`/`MEMBER` roles, single-Super-Admin unique index, `profiles.username`, updated admin helpers, Super Admin-only `update_member_status`/`update_group_settings`/`update_member_role`
+7. [`0007_optional_deposit_proof.sql`](supabase/migrations/0007_optional_deposit_proof.sql) — Makes payment proof upload optional in `submit_deposit` RPC
+8. [`0008_committee_and_policy_metadata.sql`](supabase/migrations/0008_committee_and_policy_metadata.sql) — Adds `groups.monthly_due_day` (default `20`), `group_members.committee_role`, `group_members.committee_term_end`, and `update_committee_role` RPC
+9. [`0009_profile_address.sql`](supabase/migrations/0009_profile_address.sql) — Adds optional `profiles.address` column
+10. [`0010_super_admin_proxy_deposit.sql`](supabase/migrations/0010_super_admin_proxy_deposit.sql) — Adds `submit_deposit_for_member` RPC for `SUPER_ADMIN` proxy deposit entry (auto-approved & ledger-credited for other members; `PENDING` if self)
 
 ### 11 Tables & 3 Views
 - **Tables:** `profiles` (with `username`), `groups`, `group_members`, `contributions`, `deposits`, `payment_proofs`, `contribution_allocations`, `expenses`, `ledger_entries`, `audit_logs`, `bank_reconciliations`
@@ -150,7 +155,8 @@
 - **Password UX & Rules:** [`PasswordInput`](src/components/ui/input.tsx) with eye toggle; minimum password length simplified to **6 characters** in [`supabase/config.jsonc`](supabase/config.jsonc) and forms.
 - **Keepalive Without Vercel Cron:** `GET /api/health` + [`.github/workflows/supabase-keepalive.yml`](.github/workflows/supabase-keepalive.yml) running every 3 days (compatible with external free monitors like `cron-job.org`).
 - **PWA & Mobile-First:** Installable [`src/app/manifest.ts`](src/app/manifest.ts), static-only [`public/sw.js`](public/sw.js), mobile sticky bottom nav, mobile card lists across key tables.
-- **Hosted Supabase Project:** Linked to `rdhjkvvknrhwyrdypkfl` (`rdhjkvvknrhwyrdypkfl.supabase.co`) with all 6 migrations (`0001`–`0006`) pushed; `habibxswe@gmail.com` is `SUPER_ADMIN`.
+- **Theme & Bilingual Localization:** App-wide **Light / Dark Mode** (`@custom-variant dark` + `barakat_theme` cookie, light A4 `@media print` override) and **Bangla / English (`bn` / `en`)** localization defaulting to **Bangla + Light Mode** (`barakat_lang` cookie, `PreferencesProvider`, Bangla numerals `৳৫,০০০`, Bangla words `poishaToBanglaWords`, and `translateFeedback` for all toasts/alerts).
+- **Hosted Supabase Project:** Linked to `rdhjkvvknrhwyrdypkfl` (`rdhjkvvknrhwyrdypkfl.supabase.co`) with all 10 migrations (`0001`–`0010`) pushed; `habibxswe@gmail.com` is `SUPER_ADMIN`.
 
 ---
 
