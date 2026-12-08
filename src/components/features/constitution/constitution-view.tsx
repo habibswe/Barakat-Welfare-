@@ -35,7 +35,7 @@ export function ConstitutionView({
       {/* Controls Bar */}
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between print:hidden dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F2F1F9] text-[#332A92] dark:bg-indigo-950 dark:text-indigo-400">
             <ScrollText className="h-5 w-5" />
           </div>
           <div>
@@ -59,7 +59,7 @@ export function ConstitutionView({
               onClick={() => setLang("bn")}
               className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
                 lang === "bn"
-                  ? "bg-white text-emerald-800 shadow-xs dark:bg-slate-900 dark:text-emerald-400"
+                  ? "bg-white text-[#332A92] shadow-xs dark:bg-slate-900 dark:text-indigo-400"
                   : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               }`}
             >
@@ -70,7 +70,7 @@ export function ConstitutionView({
               onClick={() => setLang("en")}
               className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
                 lang === "en"
-                  ? "bg-white text-emerald-800 shadow-xs dark:bg-slate-900 dark:text-emerald-400"
+                  ? "bg-white text-[#332A92] shadow-xs dark:bg-slate-900 dark:text-indigo-400"
                   : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               }`}
             >
@@ -91,11 +91,11 @@ export function ConstitutionView({
 
       {/* Printable Official Document */}
       <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs print:rounded-none print:border-0 print:bg-white print:text-slate-900 print:shadow-none dark:border-slate-800 dark:bg-slate-900">
-        {/* Emerald Branded Header */}
-        <div className="border-b-2 border-emerald-700 bg-linear-to-r from-emerald-50 via-white to-slate-50 px-6 py-5 print:bg-white print:px-2 print:py-4 dark:from-emerald-950/50 dark:via-slate-900 dark:to-slate-900">
+        {/* Royal Indigo Branded Header */}
+        <div className="border-b-2 border-[#332A92] bg-linear-to-r from-[#F2F1F9] via-white to-slate-50 px-6 py-5 print:bg-white print:px-2 print:py-4 dark:from-indigo-950/50 dark:via-slate-900 dark:to-slate-900">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-emerald-200 bg-white p-0.5">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#332A92]/20 bg-white p-0.5">
                 <Image
                   src="/logo.png"
                   alt={groupName}
@@ -109,7 +109,7 @@ export function ConstitutionView({
                 <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-slate-100 print:text-slate-900">
                   {lang === "bn" ? "বারাকাত ওয়েলফেয়ার সোসাইটি" : groupName}
                 </h2>
-                <p className="text-xs font-medium text-emerald-800 dark:text-emerald-400 print:text-emerald-800">
+                <p className="text-xs font-medium text-[#332A92] dark:text-indigo-400 print:text-[#332A92]">
                   {lang === "bn"
                     ? "সাবালিয়া, টাঙ্গাইল সদর · প্রতিষ্ঠাকাল: ০১/০৮/২০২৬"
                     : "Sabalia, Tangail Sadar · Established: 01/08/2026"}
@@ -135,8 +135,8 @@ export function ConstitutionView({
         <div className="space-y-5 p-6 print:space-y-4 print:px-2 print:py-4">
           {/* Active Committee Roster (if assigned) */}
           {committeeMembers.length > 0 ? (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-800/60 dark:bg-emerald-950/30 print:border-emerald-200 print:bg-emerald-50/50">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 print:text-emerald-900">
+            <div className="rounded-lg border border-[#332A92]/15 bg-[#F2F1F9]/70 p-4 dark:border-indigo-800/60 dark:bg-indigo-950/30 print:border-[#332A92]/20 print:bg-[#F2F1F9]/70">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#332A92] dark:text-indigo-300 print:text-[#332A92]">
                 {lang === "bn"
                   ? "বর্তমান কার্যকরী কমিটি"
                   : "Current Executive Committee"}
@@ -145,12 +145,12 @@ export function ConstitutionView({
                 {committeeMembers.map((m) => (
                   <div
                     key={m.id}
-                    className="flex items-center justify-between rounded-md border border-emerald-100 bg-white px-3 py-2 text-xs dark:border-emerald-800/50 dark:bg-slate-900 print:border-emerald-100 print:bg-white"
+                    className="flex items-center justify-between rounded-md border border-[#332A92]/10 bg-white px-3 py-2 text-xs dark:border-indigo-800/50 dark:bg-slate-900 print:border-[#332A92]/15 print:bg-white"
                   >
                     <span className="font-semibold text-slate-900 dark:text-slate-100 print:text-slate-900">
                       {m.fullName}
                     </span>
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 print:bg-emerald-100 print:text-emerald-800">
+                    <span className="rounded-full bg-[#F2F1F9] px-2 py-0.5 font-medium text-[#332A92] dark:bg-indigo-950 dark:text-indigo-300 print:bg-[#F2F1F9] print:text-[#332A92]">
                       {formatCommitteeRoleLabel(m.committeeRole, lang)}
                     </span>
                   </div>

@@ -7,7 +7,7 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FieldWrapper, Input } from "@/components/ui/input";
+import { AmountInput, FieldWrapper, Input } from "@/components/ui/input";
 import { translateFeedback } from "@/lib/i18n/feedback";
 
 export function GroupSettingsForm({
@@ -62,7 +62,7 @@ export function GroupSettingsForm({
   }
 
   return (
-    <Card className="max-w-2xl">
+    <Card>
       <CardHeader>
         <CardTitle>
           {isBn ? "সোসাইটির কনফিগারেশন" : "Society Configuration"}
@@ -87,21 +87,21 @@ export function GroupSettingsForm({
             <Alert tone={feedback.tone}>{feedback.text}</Alert>
           ) : null}
 
-          <FieldWrapper
-            id="group-name"
-            label={isBn ? "সোসাইটির নাম" : "Society name"}
-            required
-          >
-            <Input
+          <div className="grid gap-4 md:grid-cols-3">
+            <FieldWrapper
               id="group-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={!canEdit}
+              label={isBn ? "সোসাইটির নাম" : "Society name"}
               required
-            />
-          </FieldWrapper>
+            >
+              <Input
+                id="group-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={!canEdit}
+                required
+              />
+            </FieldWrapper>
 
-          <div className="grid gap-4 sm:grid-cols-2">
             <FieldWrapper
               id="group-monthly-amount"
               label={isBn ? "মাসিক চাঁদা (টাকা)" : "Monthly contribution (BDT)"}
@@ -112,11 +112,10 @@ export function GroupSettingsForm({
               }
               required
             >
-              <Input
+              <AmountInput
                 id="group-monthly-amount"
-                inputMode="decimal"
                 value={monthlyAmount}
-                onChange={(e) => setMonthlyAmount(e.target.value)}
+                onValueChange={setMonthlyAmount}
                 disabled={!canEdit}
                 required
               />
@@ -163,9 +162,16 @@ export function GroupSettingsForm({
           </div>
 
           {canEdit ? (
-            <Button type="submit" isLoading={saving}>
-              {isBn ? "সেটিংস সেভ করুন" : "Save settings"}
-            </Button>
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                pill
+                className="w-full sm:w-auto"
+                isLoading={saving}
+              >
+                {isBn ? "সেটিংস সেভ করুন" : "Save settings"}
+              </Button>
+            </div>
           ) : null}
         </form>
       </CardContent>

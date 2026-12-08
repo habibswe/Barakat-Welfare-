@@ -13,6 +13,7 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: "primary" | "danger";
   isSubmitting?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   children?: React.ReactNode;
@@ -26,6 +27,7 @@ export function ConfirmDialog({
   cancelLabel,
   variant = "primary",
   isSubmitting = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
   children,
@@ -53,9 +55,10 @@ export function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 dark:bg-slate-950/70"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-[2px] sm:items-center sm:p-4 dark:bg-slate-950/75"
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900">
+      <div className="w-full max-w-md rounded-t-3xl border border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-xl sm:rounded-2xl sm:pb-0 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-slate-200 sm:hidden dark:bg-slate-700" />
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
           <h3
             id="confirm-dialog-title"
@@ -90,6 +93,7 @@ export function ConfirmDialog({
           <Button
             variant={variant}
             isLoading={isSubmitting}
+            disabled={confirmDisabled}
             onClick={onConfirm}
           >
             {resolvedConfirmLabel}

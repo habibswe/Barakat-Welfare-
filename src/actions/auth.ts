@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { MemberRole } from "@/types/domain";
 
 const signInSchema = z.object({
   identifier: z.string().trim().min(3, "Enter your username or email address"),
@@ -13,7 +14,7 @@ const signInSchema = z.object({
 export async function signInWithIdentifierAction(input: {
   identifier: string;
   password: string;
-}): Promise<{ ok: boolean; message?: string }> {
+}): Promise<{ ok: boolean; message?: string; role?: MemberRole }> {
   const parsed = signInSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -44,7 +45,7 @@ export async function signInWithIdentifierAction(input: {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data: authData, error } = await supabase.auth.signInWithPassword({
     email: resolvedEmail,
     password: parsed.data.password,
   });
@@ -59,7 +60,26 @@ export async function signInWithIdentifierAction(input: {
     };
   }
 
-  return { ok: true };
+  let role: MemberRole = "MEMBER";
+  if (authData.user?.id) {
+    try {
+      const adminClient = createSupabaseAdminClient();
+      const { data: memberRow } = await adminClient
+        .from("group_members")
+        .select("role")
+        .eq("user_id", authData.user.id)
+        .eq("status", "ACTIVE")
+        .limit(1)
+        .maybeSingle();
+      if (memberRow?.role) {
+        role = memberRow.role as MemberRole;
+      }
+    } catch {
+      // Fall back to default MEMBER redirect if role lookup fails
+    }
+  }
+
+  return { ok: true, role };
 }
 
 export async function signOutAction() {

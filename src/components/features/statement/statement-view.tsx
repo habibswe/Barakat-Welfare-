@@ -100,10 +100,10 @@ export function StatementView({
       {/* Printable Official Statement Sheet */}
       <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs print:rounded-none print:border-0 print:bg-white print:text-slate-900 print:shadow-none dark:border-slate-800 dark:bg-slate-900">
         {/* Branded Emerald Header */}
-        <div className="border-b-2 border-emerald-700 bg-linear-to-r from-emerald-50 via-white to-slate-50 px-6 py-5 print:bg-white print:px-2 print:py-4 dark:from-emerald-950/50 dark:via-slate-900 dark:to-slate-900">
+        <div className="border-b-2 border-[#332A92] bg-linear-to-r from-[#F2F1F9] via-white to-slate-50 px-6 py-5 print:bg-white print:px-2 print:py-4 dark:from-indigo-950/50 dark:via-slate-900 dark:to-slate-900">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-emerald-200 bg-white p-0.5">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#332A92]/20 bg-white p-0.5">
                 <Image
                   src="/logo.png"
                   alt={displayGroupName}
@@ -117,7 +117,7 @@ export function StatementView({
                 <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-slate-100 print:text-slate-900">
                   {displayGroupName}
                 </h2>
-                <p className="text-xs font-medium text-emerald-800 dark:text-emerald-400 print:text-emerald-800">
+                <p className="text-xs font-medium text-[#332A92] dark:text-indigo-300 print:text-[#332A92]">
                   {isBn
                     ? "মাসিক জমা ও তহবিলের হিসাব বিবরণী"
                     : "Monthly Deposits & Fund Statement"}
@@ -126,7 +126,7 @@ export function StatementView({
             </div>
 
             <div className="sm:text-right">
-              <span className="inline-block rounded-full bg-emerald-700 px-3 py-1 text-xs font-semibold text-white">
+              <span className="inline-block rounded-full bg-[#332A92] px-3 py-1 text-xs font-semibold text-white">
                 {periodLabel}
               </span>
               <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 print:text-slate-500">
@@ -150,11 +150,11 @@ export function StatementView({
               </p>
             </div>
 
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-800/60 dark:bg-emerald-950/40 print:border-emerald-200 print:bg-emerald-50/70">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 print:text-emerald-800">
+            <div className="rounded-xl border border-[#332A92]/15 bg-[#F2F1F9] p-3 dark:border-indigo-800/60 dark:bg-indigo-950/40 print:border-[#332A92]/20 print:bg-[#F2F1F9]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#332A92] dark:text-indigo-300 print:text-[#332A92]">
                 {isBn ? `চলতি মাস (${monthOnlyLabel})` : `This Month (${monthOnlyLabel})`}
               </p>
-              <p className="mt-1 text-base font-bold text-emerald-800 tabular-nums sm:text-lg dark:text-emerald-300 print:text-emerald-800">
+              <p className="mt-1 text-base font-bold text-[#332A92] tabular-nums sm:text-lg dark:text-indigo-300 print:text-[#332A92]">
                 {formatBdt(statement.thisMonthTotalPoisha, { locale: lang })}
               </p>
             </div>
@@ -168,8 +168,8 @@ export function StatementView({
               </p>
             </div>
 
-            <div className="rounded-lg border border-emerald-700/20 bg-emerald-700 p-3 text-white">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
+            <div className="rounded-xl border border-[#332A92]/20 bg-[#332A92] p-3 text-white">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-100">
                 {isBn ? "নিট যাচাইকৃত তহবিল" : "Net Verified Fund"}
               </p>
               <p className="mt-1 text-base font-bold tabular-nums sm:text-lg">
@@ -217,7 +217,7 @@ export function StatementView({
                       <span className="block text-slate-400">
                         {isBn ? "চলতি মাস" : "This Month"}
                       </span>
-                      <span className="font-semibold text-emerald-800 tabular-nums dark:text-emerald-400">
+                      <span className="font-semibold text-[#332A92] tabular-nums dark:text-indigo-400">
                         {row.thisMonthPoisha > 0
                           ? formatBdt(row.thisMonthPoisha, { locale: lang })
                           : "—"}
@@ -291,7 +291,7 @@ export function StatementView({
                           ? formatBdt(row.previousPoisha, { locale: lang })
                           : "—"}
                       </td>
-                      <td className="px-3 py-2 text-right font-medium text-emerald-800 tabular-nums dark:text-emerald-400 print:text-emerald-800">
+                      <td className="px-3 py-2 text-right font-medium text-[#332A92] tabular-nums dark:text-indigo-400 print:text-[#332A92]">
                         {row.thisMonthPoisha > 0
                           ? formatBdt(row.thisMonthPoisha, { locale: lang })
                           : "—"}
@@ -309,17 +309,17 @@ export function StatementView({
                 )}
               </tbody>
               <tfoot>
-                <tr className="border-t-2 border-emerald-700 bg-emerald-50/80 font-bold text-slate-900 print:bg-emerald-50/80 print:text-slate-900 dark:bg-emerald-950/40 dark:text-slate-100">
+                <tr className="border-t-2 border-[#332A92] bg-[#F2F1F9] font-bold text-slate-900 print:bg-[#F2F1F9] print:text-slate-900 dark:bg-indigo-950/40 dark:text-slate-100">
                   <td colSpan={2} className="px-3 py-2.5 text-right uppercase">
                     {isBn ? "সর্বমোট" : "Grand Total"}
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatBdt(statement.previousTotalPoisha, { locale: lang })}
                   </td>
-                  <td className="px-3 py-2.5 text-right text-emerald-800 tabular-nums dark:text-emerald-400 print:text-emerald-800">
+                  <td className="px-3 py-2.5 text-right text-[#332A92] tabular-nums dark:text-indigo-400 print:text-[#332A92]">
                     {formatBdt(statement.thisMonthTotalPoisha, { locale: lang })}
                   </td>
-                  <td className="px-3 py-2.5 text-right text-emerald-900 tabular-nums dark:text-emerald-300 print:text-emerald-900">
+                  <td className="px-3 py-2.5 text-right text-[#241D6E] tabular-nums dark:text-indigo-300 print:text-[#241D6E]">
                     {formatBdt(statement.grandTotalDepositedPoisha, { locale: lang })}
                   </td>
                   <td className="px-3 py-2.5 text-right text-xs font-medium text-slate-500 dark:text-slate-400 print:text-slate-500">
@@ -347,7 +347,7 @@ export function StatementView({
               </span>
               <span>
                 {isBn ? "নিট যাচাইকৃত ব্যালেন্স: " : "Net Verified Balance: "}
-                <strong className="text-emerald-800 tabular-nums dark:text-emerald-400 print:text-emerald-800">
+                <strong className="text-[#332A92] tabular-nums dark:text-indigo-400 print:text-[#332A92]">
                   {formatBdt(statement.netVerifiedBalancePoisha, { locale: lang })}
                 </strong>
               </span>

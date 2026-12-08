@@ -261,7 +261,7 @@ export function ConstitutionArticlesGrid({
                 forPrint ? "print:border-slate-200" : ""
               }`}
             >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#332A92] text-xs font-bold text-white dark:bg-indigo-600">
                 {num}
               </span>
               <h3
@@ -279,7 +279,7 @@ export function ConstitutionArticlesGrid({
             >
               {items.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-2">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#332A92] dark:bg-indigo-400" />
                   <span>
                     {item.text}
                     {item.badge ? (

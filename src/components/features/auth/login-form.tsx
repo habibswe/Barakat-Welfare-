@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { ArrowRight, ShieldCheck, User } from "lucide-react";
 import { z } from "zod";
 import { signInWithIdentifierAction } from "@/actions/auth";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -32,6 +33,7 @@ export function LoginForm({
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(initialError ?? null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [portalChoiceOpen, setPortalChoiceOpen] = React.useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -56,11 +58,23 @@ export function LoginForm({
         return;
       }
 
-      const safeTarget =
-        nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
-          ? nextPath
-          : "/";
-      window.location.assign(safeTarget);
+      const hasExplicitNext =
+        Boolean(nextPath) &&
+        nextPath!.startsWith("/") &&
+        !nextPath!.startsWith("//") &&
+        nextPath !== "/";
+
+      if (hasExplicitNext) {
+        window.location.assign(nextPath!);
+        return;
+      }
+
+      if (res.role === "ADMIN" || res.role === "SUPER_ADMIN") {
+        setPortalChoiceOpen(true);
+        return;
+      }
+
+      window.location.assign("/dashboard");
     } catch {
       setError(
         isBn
@@ -102,8 +116,8 @@ export function LoginForm({
               autoComplete="username"
               placeholder={
                 isBn
-                  ? "ইউজারনেম অথবা member@example.com"
-                  : "username or member@example.com"
+                  ? "ইউজারনেম অথবা ইমেইল"
+                  : "Username or email"
               }
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
@@ -130,17 +144,89 @@ export function LoginForm({
           <div className="flex items-center justify-end">
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline dark:text-emerald-400 dark:hover:text-emerald-300"
+              className="text-xs font-semibold text-[#332A92] hover:text-[#241D6E] hover:underline dark:text-indigo-400 dark:hover:text-indigo-300"
             >
               {isBn ? "পাসওয়ার্ড ভুলে গেছেন?" : "Forgot password?"}
             </Link>
           </div>
 
-          <Button type="submit" className="w-full min-h-11" isLoading={isSubmitting}>
+          <Button type="submit" pill size="lg" className="w-full" isLoading={isSubmitting}>
             {isBn ? "লগইন করুন" : "Sign in"}
           </Button>
         </form>
       </CardContent>
+
+      {portalChoiceOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-xs sm:items-center sm:p-4 dark:bg-slate-950/75"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="portal-choice-title"
+        >
+          <div className="w-full max-w-md rounded-t-3xl border border-slate-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200 sm:hidden dark:bg-slate-700" />
+            <h2
+              id="portal-choice-title"
+              className="text-lg font-bold text-slate-900 dark:text-slate-100"
+            >
+              {isBn ? "আপনি কোথায় প্রবেশ করতে চান?" : "Where would you like to enter?"}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+              {isBn
+                ? "আপনার অ্যাডমিন ও ব্যক্তিগত পোর্টাল আলাদা রাখা হয়েছে। যেকোনো সময় সাইডবার থেকে পরিবর্তন করতে পারবেন।"
+                : "Your Member and Admin portals are separated. You can switch anytime from the sidebar."}
+            </p>
+
+            <div className="mt-5 space-y-3">
+              <button
+                type="button"
+                onClick={() => window.location.assign("/dashboard")}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-all hover:border-[#332A92]/40 hover:bg-[#F2F1F9]/50 active:scale-[0.99] dark:border-slate-700 dark:bg-slate-800/70 dark:hover:border-indigo-500"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F2F1F9] text-[#332A92] dark:bg-indigo-950 dark:text-indigo-300">
+                    <User className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {isBn ? "আমার পোর্টাল (সদস্য)" : "My Portal (Member)"}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {isBn
+                        ? "ব্যক্তিগত ড্যাশবোর্ড, চাঁদা, জমা দিন ও প্রোফাইল"
+                        : "Personal dashboard, contributions, deposit & profile"}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.location.assign("/admin/dashboard")}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#332A92]/25 bg-[#F2F1F9] p-4 text-left transition-all hover:bg-[#E7E5F6] active:scale-[0.99] dark:border-indigo-700/60 dark:bg-indigo-950/50 dark:hover:bg-indigo-950/80"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#332A92] text-white dark:bg-indigo-600">
+                    <ShieldCheck className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold text-[#332A92] dark:text-indigo-200">
+                      {isBn ? "অ্যাডমিন পোর্টাল" : "Admin Portal"}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-indigo-300/80">
+                      {isBn
+                        ? "জমা অনুমোদন, খরচ, সদস্য, রিপোর্ট ও সেটিংস"
+                        : "Deposit approvals, expenses, members, reports & settings"}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#332A92] dark:text-indigo-300" />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </Card>
   );
 }

@@ -49,7 +49,7 @@ export const COMMITTEE_ROLE_OPTIONS: Array<{
   en: string;
   bn: string;
 }> = [
-  { value: "MEMBER", en: "General Member", bn: "সাধারণ সদস্য" },
+  { value: "MEMBER", en: "Member", bn: "সদস্য" },
   { value: "PRESIDENT", en: "President", bn: "সভাপতি" },
   { value: "VICE_PRESIDENT", en: "Vice President", bn: "সহ-সভাপতি" },
   { value: "GENERAL_SECRETARY", en: "General Secretary", bn: "সাধারণ সম্পাদক" },
@@ -64,6 +64,6 @@ export function formatCommitteeRoleLabel(
   lang: "en" | "bn" = "en"
 ): string {
   const found = COMMITTEE_ROLE_OPTIONS.find((item) => item.value === role);
-  if (!found) return lang === "bn" ? "সাধারণ সদস্য" : "General Member";
+  if (!found) return lang === "bn" ? "সদস্য" : "Member";
   return lang === "bn" ? found.bn : found.en;
 }

@@ -10,7 +10,7 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input, Select } from "@/components/ui/input";
+import { AmountInput, Input, Select } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination";
 import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate, formatMonthLabel, getMonthName } from "@/lib/finance/dates";
@@ -137,34 +137,34 @@ export function ContributionsView({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <Card className="col-span-2 border-[#332A92]/15 bg-[#F2F1F9] sm:col-span-1 dark:border-indigo-900/50 dark:bg-indigo-950/40">
           <CardContent className="p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#332A92]/80 dark:text-indigo-300/80">
               {isBn ? "আমার মোট পরিশোধিত" : "My Total Approved Paid"}
             </p>
-            <p className="mt-1.5 text-xl font-semibold text-emerald-800 tabular-nums dark:text-emerald-400">
+            <p className="mt-1 text-xl font-bold text-[#332A92] tabular-nums dark:text-indigo-200">
               {formatBdt(ownSummary.totalPaidPoisha, { locale: lang })}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               {isBn ? "আমার বাকি চাঁদা" : "My Remaining Due"}
             </p>
-            <p className="mt-1.5 text-xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+            <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums sm:text-xl dark:text-slate-100">
               {formatBdt(ownSummary.totalDuePoisha, { locale: lang })}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               {isBn ? "আমার বকেয়া মাস" : "My Overdue Months"}
             </p>
             <p
-              className={`mt-1.5 text-xl font-semibold tabular-nums ${
+              className={`mt-1 text-lg font-bold tabular-nums sm:text-xl ${
                 ownSummary.overdueCount > 0
                   ? "text-rose-700 dark:text-rose-400"
                   : "text-slate-900 dark:text-slate-100"
@@ -259,14 +259,13 @@ export function ContributionsView({
                 </div>
 
                 <div className="flex gap-2">
-                  <Input
-                    inputMode="decimal"
+                  <AmountInput
                     placeholder="5000.00"
                     value={allocAmount}
-                    onChange={(e) => setAllocAmount(e.target.value)}
+                    onValueChange={setAllocAmount}
                     aria-label="Amount to allocate"
                   />
-                  <Button type="submit" isLoading={allocating}>
+                  <Button type="submit" pill isLoading={allocating}>
                     {isBn ? "প্রয়োগ" : "Apply"}
                   </Button>
                 </div>
@@ -302,16 +301,16 @@ export function ContributionsView({
                 aria-label="Search member contributions"
               />
             </div>
-            <div className="inline-flex h-9 shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+            <div className="inline-flex h-10 shrink-0 items-center rounded-full bg-[#F2F1F9] p-1 dark:bg-slate-800">
               <button
                 type="button"
                 onClick={() => {
                   setScope("ALL");
                   setPage(1);
                 }}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                   scope === "ALL"
-                    ? "bg-white text-emerald-800 shadow-xs dark:bg-slate-900 dark:text-emerald-400"
+                    ? "bg-[#332A92] text-white shadow-xs"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                 }`}
               >
@@ -324,9 +323,9 @@ export function ContributionsView({
                   setSelectedMonth("ALL");
                   setPage(1);
                 }}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                   scope === "MINE"
-                    ? "bg-white text-emerald-800 shadow-xs dark:bg-slate-900 dark:text-emerald-400"
+                    ? "bg-[#332A92] text-white shadow-xs"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                 }`}
               >

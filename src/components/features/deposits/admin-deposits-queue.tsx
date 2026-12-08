@@ -14,8 +14,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DatePicker } from "@/components/ui/date-picker";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FieldWrapper, Input, Select, Textarea } from "@/components/ui/input";
+import { AmountInput, FieldWrapper, Input, Select, Textarea } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination";
 import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate, formatMonthShort } from "@/lib/finance/dates";
@@ -251,8 +252,8 @@ export function AdminDepositsQueue({
             </CardTitle>
             <CardDescription>
               {isBn
-                ? "যেকোনো সক্রিয় সদস্যের পক্ষে জমা এন্ট্রি দিন। অন্য সদস্যের জন্য এন্ট্রি দিলে স্বয়ংক্রিয়ভাবে অনুমোদিত হয়ে লেজারে যুক্ত হবে।"
-                : "Record a deposit on behalf of any active member. Entries for other members are auto-approved and credited to the ledger."}
+                ? "যেকোনো সক্রিয় সদস্যের (নিজেরসহ) পক্ষে জমা এন্ট্রি দিন। এন্ট্রি দেওয়ার সাথে সাথেই তা অনুমোদিত হয়ে লেজারে যুক্ত হবে।"
+                : "Record a deposit on behalf of any active member (including yourself). Entries are auto-approved and credited to the ledger."}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -287,12 +288,11 @@ export function AdminDepositsQueue({
                   label={isBn ? "জমার পরিমাণ (টাকা)" : "Deposit Amount (BDT)"}
                   required
                 >
-                  <Input
+                  <AmountInput
                     id="proxy-amount"
-                    inputMode="decimal"
                     placeholder="5000.00"
                     value={proxyAmount}
-                    onChange={(e) => setProxyAmount(e.target.value)}
+                    onValueChange={setProxyAmount}
                     required
                   />
                 </FieldWrapper>
@@ -302,12 +302,10 @@ export function AdminDepositsQueue({
                   label={isBn ? "জমার তারিখ" : "Deposit Date"}
                   required
                 >
-                  <Input
+                  <DatePicker
                     id="proxy-date"
-                    type="date"
                     value={proxyDate}
-                    onChange={(e) => setProxyDate(e.target.value)}
-                    required
+                    onChange={setProxyDate}
                   />
                 </FieldWrapper>
 
@@ -372,7 +370,12 @@ export function AdminDepositsQueue({
                     />
                   </FieldWrapper>
                 </div>
-                <Button type="submit" isLoading={submittingProxy}>
+                <Button
+                  type="submit"
+                  pill
+                  className="w-full sm:w-auto"
+                  isLoading={submittingProxy}
+                >
                   {isBn ? "সদস্যের পক্ষে জমা দিন" : "Record Member Deposit"}
                 </Button>
               </div>
@@ -392,9 +395,13 @@ export function AdminDepositsQueue({
               {isBn ? "ডিপোজিট যাচাই কিউ" : "Deposit Verification Queue"}
             </CardTitle>
             <CardDescription>
-              {isBn
-                ? "অনুমোদনের আগে জমার তথ্য যাচাই করুন। নিজের জমা নিজে অনুমোদন করা নিষিদ্ধ।"
-                : "Verify deposit records before approving. Self-approval is strictly prohibited."}
+              {isSuperAdmin
+                ? isBn
+                  ? "অনুমোদনের আগে জমার তথ্য যাচাই করুন।"
+                  : "Verify deposit records before approving."
+                : isBn
+                ? "অনুমোদনের আগে জমার তথ্য যাচাই করুন। অ্যাডমিনের নিজের জমা অন্য অ্যাডমিন বা সুপার অ্যাডমিন অনুমোদন করবেন।"
+                : "Verify deposit records before approving. Admin self-approval is not allowed; another admin or super admin must review."}
             </CardDescription>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -416,6 +423,7 @@ export function AdminDepositsQueue({
             <div className="flex gap-2">
               <Button
                 size="sm"
+                pill
                 variant={filter === "PENDING" ? "primary" : "secondary"}
                 onClick={() => {
                   setFilter("PENDING");
@@ -428,6 +436,7 @@ export function AdminDepositsQueue({
               </Button>
               <Button
                 size="sm"
+                pill
                 variant={filter === "ALL" ? "primary" : "secondary"}
                 onClick={() => {
                   setFilter("ALL");
@@ -465,7 +474,7 @@ export function AdminDepositsQueue({
             <>
               <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
                 {displayed.map((d) => {
-                  const isOwnSubmission = d.submittedBy === currentUserId;
+                  const cannotSelfReview = !isSuperAdmin && d.submittedBy === currentUserId;
                   return (
                     <div key={d.id} className="space-y-3 p-4">
                       <div className="flex items-start justify-between gap-2">
@@ -527,24 +536,28 @@ export function AdminDepositsQueue({
                         )}
 
                         {d.status === "PENDING" ? (
-                          isOwnSubmission ? (
+                          cannotSelfReview ? (
                             <span className="text-xs text-amber-700 dark:text-amber-400">
                               {isBn
                                 ? "অন্য অ্যাডমিন যাচাই করবেন"
                                 : "Other admin must review"}
                             </span>
                           ) : (
-                            <div className="flex gap-2">
+                            <div className="flex w-full gap-2 pt-1">
                               <Button
                                 size="sm"
+                                pill
                                 variant="primary"
+                                className="flex-1"
                                 onClick={() => setApproveTarget(d)}
                               >
                                 {isBn ? "অনুমোদন" : "Approve"}
                               </Button>
                               <Button
                                 size="sm"
+                                pill
                                 variant="danger"
+                                className="flex-1"
                                 onClick={() => {
                                   setRejectionReason("");
                                   setRejectTarget(d);
@@ -580,7 +593,7 @@ export function AdminDepositsQueue({
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
                     {displayed.map((d) => {
-                      const isOwnSubmission = d.submittedBy === currentUserId;
+                      const cannotSelfReview = !isSuperAdmin && d.submittedBy === currentUserId;
                       return (
                         <tr key={d.id}>
                           <Td>
@@ -650,7 +663,7 @@ export function AdminDepositsQueue({
                           </Td>
                           <Td className="text-right">
                             {d.status === "PENDING" ? (
-                              isOwnSubmission ? (
+                              cannotSelfReview ? (
                                 <span className="text-xs text-amber-700 dark:text-amber-400">
                                   {isBn
                                     ? "অন্য অ্যাডমিন যাচাই করবেন"

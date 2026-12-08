@@ -147,7 +147,7 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
         onClick={() => setLang("bn")}
         className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
           lang === "bn"
-            ? "bg-white text-emerald-800 shadow-xs dark:bg-slate-900 dark:text-emerald-400"
+            ? "bg-white text-[#332A92] shadow-xs dark:bg-slate-900 dark:text-indigo-400"
             : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
         }`}
       >
@@ -158,7 +158,7 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
         onClick={() => setLang("en")}
         className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
           lang === "en"
-            ? "bg-white text-emerald-800 shadow-xs dark:bg-slate-900 dark:text-emerald-400"
+            ? "bg-white text-[#332A92] shadow-xs dark:bg-slate-900 dark:text-indigo-400"
             : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
         }`}
       >

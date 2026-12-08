@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { isAdminRole, type MemberRole, type MemberStatus } from "@/types/domain";
+import { isAdminRole, type CommitteeRole, type MemberRole, type MemberStatus } from "@/types/domain";
 
 export interface AuthContext {
   userId: string;
@@ -13,6 +13,7 @@ export interface AuthContext {
   groupName: string;
   memberId: string;
   role: MemberRole;
+  committeeRole: CommitteeRole;
   status: MemberStatus;
 }
 
@@ -38,6 +39,7 @@ export async function getAuthContext(): Promise<AuthContext | null> {
       id,
       group_id,
       role,
+      committee_role,
       status,
       groups!inner (
         id,
@@ -95,6 +97,7 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     groupName: groupData.name,
     memberId: membershipRow.id,
     role: membershipRow.role as MemberRole,
+    committeeRole: (membershipRow.committee_role as CommitteeRole | null) ?? "MEMBER",
     status: effectiveStatus,
   };
 }

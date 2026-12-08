@@ -1,8 +1,14 @@
 "use client";
 
 import * as React from "react";
+import { LogOut } from "lucide-react";
+import { signOutAction } from "@/actions/auth";
 import { updateProfileAction } from "@/actions/members";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import {
+  LanguageToggle,
+  ThemeToggleButton,
+  usePreferences,
+} from "@/components/providers/preferences-provider";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -190,6 +196,7 @@ export function ProfileForm({
             >
               <Input
                 id="profile-phone"
+                inputMode="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+880 1XXX-XXXXXX"
@@ -210,7 +217,7 @@ export function ProfileForm({
               />
             </FieldWrapper>
 
-            <Button type="submit" isLoading={savingProfile}>
+            <Button type="submit" pill className="w-full sm:w-auto" isLoading={savingProfile}>
               {isBn ? "পরিবর্তন সেভ করুন" : "Save changes"}
             </Button>
           </form>
@@ -260,8 +267,44 @@ export function ProfileForm({
               />
             </FieldWrapper>
 
-            <Button type="submit" variant="secondary" isLoading={savingPw}>
+            <Button
+              type="submit"
+              variant="soft"
+              pill
+              className="w-full sm:w-auto"
+              isLoading={savingPw}
+            >
               {isBn ? "পাসওয়ার্ড আপডেট করুন" : "Update password"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>
+            {isBn ? "অ্যাপ সেটিংস ও অ্যাকাউন্ট" : "App Preferences & Account"}
+          </CardTitle>
+          <CardDescription>
+            {isBn
+              ? "ভাষা, থিম (লাইট/ডার্ক মোড) এবং লগআউট পরিচালনা করুন।"
+              : "Manage app language, light/dark theme, and sign out."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <LanguageToggle />
+            <ThemeToggleButton />
+          </div>
+          <form action={signOutAction}>
+            <Button
+              type="submit"
+              variant="danger"
+              pill
+              className="w-full sm:w-auto"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>{isBn ? "লগআউট" : "Sign out"}</span>
             </Button>
           </form>
         </CardContent>

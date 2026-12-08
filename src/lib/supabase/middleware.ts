@@ -7,7 +7,7 @@ const PUBLIC_AUTH_PATHS = new Set([
   "/login",
   "/forgot-password",
   "/auth/callback",
-  "/docs/user-guide.html",
+  "/user-guide",
 ]);
 
 function isPublicPath(pathname: string): boolean {

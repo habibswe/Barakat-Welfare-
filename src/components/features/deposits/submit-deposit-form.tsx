@@ -7,8 +7,9 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FieldWrapper, Input, Select, Textarea } from "@/components/ui/input";
+import { AmountInput, FieldWrapper, Textarea } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination";
 import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate } from "@/lib/finance/dates";
@@ -122,7 +123,7 @@ export function SubmitDepositView({
             {error ? <Alert tone="error">{error}</Alert> : null}
             {success ? <Alert tone="success">{success}</Alert> : null}
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <FieldWrapper
                 id="deposit-amount"
                 label={isBn ? "জমার পরিমাণ (টাকা)" : "Deposit Amount (BDT)"}
@@ -133,12 +134,11 @@ export function SubmitDepositView({
                 }
                 required
               >
-                <Input
+                <AmountInput
                   id="deposit-amount"
-                  inputMode="decimal"
                   placeholder="5000.00"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onValueChange={setAmount}
                   required
                 />
               </FieldWrapper>
@@ -148,39 +148,45 @@ export function SubmitDepositView({
                 label={isBn ? "জমার তারিখ" : "Deposit Date"}
                 required
               >
-                <Input
+                <DatePicker
                   id="deposit-date"
-                  type="date"
                   value={depositDate}
-                  onChange={(e) => setDepositDate(e.target.value)}
-                  required
+                  onChange={setDepositDate}
                 />
               </FieldWrapper>
+            </div>
 
-              <FieldWrapper
-                id="deposit-method"
-                label={isBn ? "পেমেন্ট মাধ্যম" : "Payment Method"}
-                required
-              >
-                <Select
-                  id="deposit-method"
-                  value={paymentMethod}
-                  onChange={(e) =>
-                    setPaymentMethod(
-                      e.target.value as "BANK" | "CASH" | "BKASH" | "NAGAD"
-                    )
-                  }
-                >
-                  <option value="BANK">
-                    {isBn ? "ব্যাংক ট্রান্সফার" : "Bank Transfer"}
-                  </option>
-                  <option value="CASH">
-                    {isBn ? "নগদ / হাতে-হাতে" : "Cash / Hand-to-Hand"}
-                  </option>
-                  <option value="BKASH">{isBn ? "বিকাশ" : "bKash"}</option>
-                  <option value="NAGAD">{isBn ? "নগদ (মোবাইল)" : "Nagad"}</option>
-                </Select>
-              </FieldWrapper>
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                {isBn ? "পেমেন্ট মাধ্যম" : "Payment Method"}{" "}
+                <span className="text-rose-500">*</span>
+              </p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {(
+                  [
+                    { value: "BANK", label: isBn ? "ব্যাংক ট্রান্সফার" : "Bank Transfer" },
+                    { value: "CASH", label: isBn ? "নগদ / হাতে-হাতে" : "Cash" },
+                    { value: "BKASH", label: isBn ? "বিকাশ" : "bKash" },
+                    { value: "NAGAD", label: isBn ? "নগদ (মোবাইল)" : "Nagad" },
+                  ] as const
+                ).map((method) => {
+                  const active = paymentMethod === method.value;
+                  return (
+                    <button
+                      key={method.value}
+                      type="button"
+                      onClick={() => setPaymentMethod(method.value)}
+                      className={`min-h-11 rounded-2xl border px-3 py-2 text-xs font-semibold transition-all active:scale-[0.98] ${
+                        active
+                          ? "border-[#332A92] bg-[#F2F1F9] text-[#332A92] shadow-xs dark:border-indigo-500 dark:bg-indigo-950/60 dark:text-indigo-200"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      {method.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {paymentMethod === "BKASH" || paymentMethod === "NAGAD" ? (
@@ -216,7 +222,13 @@ export function SubmitDepositView({
             </FieldWrapper>
 
             <div className="flex justify-end">
-              <Button type="submit" isLoading={submitting}>
+              <Button
+                type="submit"
+                pill
+                size="lg"
+                className="w-full sm:w-auto"
+                isLoading={submitting}
+              >
                 {isBn
                   ? "অনুমোদনের জন্য জমা দিন"
                   : "Submit Deposit for Approval"}

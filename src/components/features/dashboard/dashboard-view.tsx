@@ -1,7 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Clock } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  CalendarCheck,
+  Clock,
+  FileText,
+  PlusCircle,
+  User,
+  Users,
+} from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
@@ -74,7 +86,7 @@ export function DashboardView({
   const latestRejectedDeposit = ownDeposits.find((d) => d.status === "REJECTED");
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {isAdminView && pendingDeposits.length > 0 ? (
         <Alert
           tone="warning"
@@ -192,98 +204,205 @@ export function DashboardView({
         </Alert>
       ) : null}
 
-      {/* Primary KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      {/* iBank Royal Indigo Gradient Balance Card */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0A3288] via-[#232B8D] to-[#332A92] p-5 text-white shadow-[0_12px_32px_-8px_rgba(54,41,183,0.45)] sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-10 -right-10 h-44 w-44 rounded-full bg-white/10"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-12 right-10 h-32 w-32 rounded-full bg-sky-400/20"
+        />
+
+        <div className="relative z-10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-indigo-100/90">
               {isBn ? "যাচাইকৃত মোট ব্যালেন্স" : "Verified Group Balance"}
-            </p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-emerald-800 tabular-nums dark:text-emerald-400">
-              {formatBdt(summary.verifiedBalancePoisha, { locale: lang })}
-            </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-xs">
+              <Users className="h-3.5 w-3.5 text-indigo-100" />
               {isBn
-                ? "অনুমোদিত জমা থেকে নিট খরচ বাদে"
-                : "Approved credits minus net posted expenses"}
-            </p>
-          </CardContent>
-        </Card>
+                ? `${formatLocalizedNumber(summary.activeMembersCount, lang)} সদস্য · ${formatBdt(summary.monthlyContributionPoisha, { locale: lang })}/মাস`
+                : `${summary.activeMembersCount} active · ${formatBdt(summary.monthlyContributionPoisha)}/mo`}
+            </span>
+          </div>
 
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {isBn ? "মোট অনুমোদিত জমা" : "Total Approved Deposits"}
-            </p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-slate-100">
-              {formatBdt(summary.totalApprovedDepositsPoisha, { locale: lang })}
-            </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {isBn
-                ? "লেজারে যুক্ত যাচাইকৃত জমা"
-                : "Verified deposits credited to ledger"}
-            </p>
-          </CardContent>
-        </Card>
+          <p className="mt-3 text-3xl font-bold tracking-tight text-white tabular-nums sm:text-4xl">
+            {formatBdt(summary.verifiedBalancePoisha, { locale: lang })}
+          </p>
+          <p className="mt-1 text-xs text-indigo-100/80">
+            {isBn
+              ? "অনুমোদিত জমা থেকে নিট খরচ সমন্বয়ের পর"
+              : "Approved member deposits minus net posted expenses"}
+          </p>
 
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {isBn ? "মোট খরচ" : "Total Posted Expenses"}
-            </p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-slate-100">
-              {formatBdt(summary.totalPostedExpensesPoisha, { locale: lang })}
-            </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {isBn
-                ? "রিভার্সাল সমন্বয়ের পর নিট খরচ"
-                : "Net expenses after any audited reversals"}
-            </p>
-          </CardContent>
-        </Card>
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <Link
+              href={isAdminView ? "/admin/deposits" : "/submit-deposit"}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#332A92] shadow-sm transition-all hover:bg-indigo-50 active:scale-[0.98]"
+            >
+              <PlusCircle className="h-4 w-4" />
+              <span>
+                {isAdminView
+                  ? isBn
+                    ? "জমা এন্ট্রি ও অনুমোদন"
+                    : "Record / Approve"
+                  : isBn
+                  ? "জমা দিন"
+                  : "Submit Deposit"}
+              </span>
+            </Link>
 
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {isBn ? "সক্রিয় সদস্য" : "Active Members"}
-            </p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-slate-100">
-              {formatLocalizedNumber(summary.activeMembersCount, lang)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {isBn
-                ? `মাসিক চাঁদা: ${formatBdt(summary.monthlyContributionPoisha, { locale: lang })} / সদস্য`
-                : `Monthly target: ${formatBdt(summary.monthlyContributionPoisha)} / member`}
-            </p>
-          </CardContent>
-        </Card>
+            <Link
+              href="/statement"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white backdrop-blur-xs transition-all hover:bg-white/25 active:scale-[0.98]"
+            >
+              <FileText className="h-4 w-4" />
+              <span>{isBn ? "মাসিক হিসাব" : "Statement"}</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* iBank 3-Column Quick Action Grid */}
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+        {[
+          {
+            href: isAdminView ? "/admin/deposits" : "/submit-deposit",
+            label: isAdminView
+              ? isBn
+                ? "জমা অনুমোদন"
+                : "Approvals"
+              : isBn
+              ? "জমা দিন"
+              : "Deposit",
+            icon: PlusCircle,
+            tint: "bg-[#F2F1F9] text-[#332A92] dark:bg-indigo-950/70 dark:text-indigo-300",
+          },
+          {
+            href: "/contributions",
+            label: isBn ? "চাঁদা" : "Contributions",
+            icon: CalendarCheck,
+            tint: "bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-300",
+          },
+          {
+            href: "/transactions",
+            label: isBn ? "লেনদেন" : "Transactions",
+            icon: ArrowLeftRight,
+            tint: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300",
+          },
+          {
+            href: "/statement",
+            label: isBn ? "স্টেটমেন্ট" : "Statement",
+            icon: FileText,
+            tint: "bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300",
+          },
+          {
+            href: "/profile",
+            label: isBn ? "প্রোফাইল" : "Profile",
+            icon: User,
+            tint: "bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300",
+          },
+          {
+            href: "/constitution",
+            label: isBn ? "নীতিমালা" : "Policy",
+            icon: BookOpen,
+            tint: "bg-[#FFF0F3] text-[#FF4267] dark:bg-rose-950/60 dark:text-rose-300",
+          },
+        ].map((tile) => {
+          const TileIcon = tile.icon;
+          return (
+            <Link
+              key={tile.href}
+              href={tile.href}
+              className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100/80 bg-white p-3.5 text-center shadow-[0_6px_24px_-4px_rgba(54,41,183,0.06)] transition-all hover:border-[#332A92]/25 active:scale-[0.97] dark:border-slate-800 dark:bg-slate-900"
+            >
+              <span
+                className={`flex h-10 w-10 items-center justify-center rounded-xl ${tile.tint}`}
+              >
+                <TileIcon className="h-5 w-5" />
+              </span>
+              <span className="line-clamp-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {tile.label}
+              </span>
+            </Link>
+          );
+        })}
       </div>
 
-      {/* Current Month Collection Progress */}
-      <Card>
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle>
-              {isBn
-                ? `${formatMonthLabel(currentYear, currentMonth, lang)} সংগ্রহের অগ্রগতি`
-                : `${formatMonthLabel(currentYear, currentMonth)} Collection Progress`}
-            </CardTitle>
-            <CardDescription>
-              {isBn
-                ? `${formatLocalizedNumber(currentMonthContributions.length, lang)} জন সক্রিয় সদস্যের মধ্যে ${formatLocalizedNumber(paidCount, lang)} জন পরিশোধ করেছেন (${formatBdt(expectedTotalPoisha, { locale: lang })}-এর মধ্যে ${formatBdt(collectedTotalPoisha, { locale: lang })} সংগৃহীত)`
-                : `${paidCount} of ${currentMonthContributions.length} active members fully paid (${formatBdt(collectedTotalPoisha)} of ${formatBdt(expectedTotalPoisha)} collected)`}
-            </CardDescription>
+      {/* 2-Column Overview Cards (Inflow / Outflow) */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div className="rounded-2xl border border-slate-100/90 bg-white p-4 shadow-[0_6px_24px_-4px_rgba(54,41,183,0.07)] sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F2F1F9] text-[#332A92] dark:bg-indigo-950 dark:text-indigo-300">
+              <ArrowDownLeft className="h-4 w-4" />
+            </span>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              {isBn ? "মোট অনুমোদিত জমা" : "Total Deposits"}
+            </span>
           </div>
-          <span className="text-sm font-semibold text-emerald-800 tabular-nums dark:text-emerald-400">
-            {formatLocalizedNumber(progressPercent, lang)}%
-          </span>
-        </CardHeader>
-        <CardContent>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          <p className="mt-3 text-lg font-bold tracking-tight text-slate-900 tabular-nums sm:text-2xl dark:text-white">
+            {formatBdt(summary.totalApprovedDepositsPoisha, { locale: lang })}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-100/90 bg-white p-4 shadow-[0_6px_24px_-4px_rgba(54,41,183,0.07)] sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFF0F3] text-[#FF4267] dark:bg-rose-950 dark:text-rose-400">
+              <ArrowUpRight className="h-4 w-4" />
+            </span>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              {isBn ? "মোট খরচ" : "Total Expenses"}
+            </span>
+          </div>
+          <p className="mt-3 text-lg font-bold tracking-tight text-[#FF4267] tabular-nums sm:text-2xl dark:text-rose-400">
+            {formatBdt(summary.totalPostedExpensesPoisha, { locale: lang })}
+          </p>
+        </div>
+      </div>
+
+      {/* Current Month Collection Card */}
+      <Card>
+        <CardContent className="space-y-3 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {isBn
+                  ? `${formatMonthLabel(currentYear, currentMonth, lang)} চাঁদা সংগ্রহ`
+                  : `${formatMonthLabel(currentYear, currentMonth)} Collection`}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {isBn
+                  ? `${formatLocalizedNumber(paidCount, lang)}/${formatLocalizedNumber(currentMonthContributions.length, lang)} সদস্য পরিশোধ করেছেন · শেষ তারিখ: ২০ তারিখ`
+                  : `${paidCount}/${currentMonthContributions.length} members paid · Due by 20th`}
+              </p>
+            </div>
+            <span className="rounded-full bg-[#F2F1F9] px-3 py-1 text-xs font-bold text-[#332A92] tabular-nums dark:bg-indigo-950 dark:text-indigo-300">
+              {formatLocalizedNumber(progressPercent, lang)}%
+            </span>
+          </div>
+
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F2F1F9] dark:bg-slate-800">
             <div
-              className="h-full rounded-full bg-emerald-700 transition-all dark:bg-emerald-500"
+              className="h-full rounded-full bg-[#332A92] transition-all duration-500 dark:bg-indigo-500"
               style={{ width: `${progressPercent}%` }}
             />
+          </div>
+
+          <div className="flex items-center justify-between text-xs text-slate-500 tabular-nums dark:text-slate-400">
+            <span>
+              {isBn ? "সংগৃহীত:" : "Collected:"}{" "}
+              <strong className="text-slate-800 dark:text-slate-200">
+                {formatBdt(collectedTotalPoisha, { locale: lang })}
+              </strong>
+            </span>
+            <span>
+              {isBn ? "লক্ষ্যমাত্রা:" : "Target:"}{" "}
+              <strong className="text-slate-800 dark:text-slate-200">
+                {formatBdt(expectedTotalPoisha, { locale: lang })}
+              </strong>
+            </span>
           </div>
         </CardContent>
       </Card>
@@ -301,13 +420,13 @@ export function DashboardView({
               </CardTitle>
               <CardDescription>
                 {isBn
-                  ? "অ্যাডমিন যাচাই ও অনুমোদনের অপেক্ষায়। যাচাইকৃত ব্যালেন্সে গণনা হয়নি।"
-                  : "Awaiting verification and approval. Not counted in verified balance."}
+                  ? "অ্যাডমিন যাচাই ও অনুমোদনের অপেক্ষায়।"
+                  : "Awaiting verification and approval."}
               </CardDescription>
             </div>
             <Link
               href="/admin/deposits"
-              className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+              className="text-xs font-semibold text-[#332A92] hover:underline dark:text-indigo-400"
             >
               {isBn ? "অ্যাপ্রুভাল কিউ খুলুন" : "Open Approval Queue"}
             </Link>
@@ -326,21 +445,20 @@ export function DashboardView({
               </div>
             ) : (
               <>
-                <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
+                <div className="divide-y divide-slate-100 sm:hidden dark:divide-slate-800">
                   {pendingDeposits.slice(0, 5).map((d) => (
-                    <div key={d.id} className="space-y-1.5 p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-medium text-slate-900 dark:text-slate-100">
+                    <div key={d.id} className="flex items-center justify-between gap-3 p-4">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-slate-900 dark:text-slate-100">
                           {d.memberName}
                         </p>
-                        <p className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-                          {formatBdt(d.amountPoisha, { locale: lang })}
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {formatDhakaDate(d.depositDate, lang)} · {d.bankReference}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                        <span>{formatDhakaDate(d.depositDate, lang)}</span>
-                        <span className="font-mono">{d.bankReference}</span>
-                      </div>
+                      <p className="shrink-0 font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                        {formatBdt(d.amountPoisha, { locale: lang })}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -384,7 +502,95 @@ export function DashboardView({
         </Card>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
+        {/* Recent Activity Feed (Native Mobile Style) */}
+        <Card>
+          <CardHeader className="flex items-center justify-between">
+            <div>
+              <CardTitle>
+                {isBn ? "সাম্প্রতিক লেনদেন" : "Recent Activity"}
+              </CardTitle>
+              <CardDescription>
+                {isBn
+                  ? "সর্বশেষ অনুমোদিত জমা ও খরচ।"
+                  : "Latest approved credits and posted expenses."}
+              </CardDescription>
+            </div>
+            <Link
+              href="/transactions"
+              className="text-xs font-semibold text-[#332A92] hover:underline dark:text-indigo-400"
+            >
+              {isBn ? "সব দেখুন" : "See all"}
+            </Link>
+          </CardHeader>
+          <CardContent className="p-0">
+            {recentTransactions.length === 0 ? (
+              <div className="p-5">
+                <EmptyState
+                  title={
+                    isBn
+                      ? "এখনো কোনো যাচাইকৃত লেনদেন নেই"
+                      : "No verified transactions yet"
+                  }
+                  description={
+                    isBn
+                      ? "অনুমোদিত জমা এবং খরচ এখানে দেখাবে।"
+                      : "Approved deposits and expenses will appear here."
+                  }
+                />
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {recentTransactions.map((tx) => {
+                  const isCredit = tx.direction === "CREDIT";
+                  return (
+                    <div
+                      key={tx.id}
+                      className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                            isCredit
+                              ? "bg-[#F2F1F9] text-[#332A92] dark:bg-indigo-950 dark:text-indigo-300"
+                              : "bg-[#FFF0F3] text-[#FF4267] dark:bg-rose-950/60 dark:text-rose-400"
+                          }`}
+                        >
+                          {isCredit ? (
+                            <ArrowDownLeft className="h-4 w-4" />
+                          ) : (
+                            <ArrowUpRight className="h-4 w-4" />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                            {tx.description}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {formatDhakaDate(tx.effectiveDate, lang)}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 text-sm font-bold tabular-nums ${
+                          isCredit
+                            ? "text-[#332A92] dark:text-indigo-400"
+                            : "text-[#FF4267] dark:text-rose-400"
+                        }`}
+                      >
+                        {formatBdt(
+                          isCredit ? tx.amountPoisha : -tx.amountPoisha,
+                          { showPlusSign: true, locale: lang }
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Member Contribution Status */}
         <Card>
           <CardHeader className="flex items-center justify-between">
@@ -402,7 +608,7 @@ export function DashboardView({
             </div>
             <Link
               href="/contributions"
-              className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+              className="text-xs font-semibold text-[#332A92] hover:underline dark:text-indigo-400"
             >
               {isBn ? "সব দেখুন" : "View all"}
             </Link>
@@ -425,9 +631,9 @@ export function DashboardView({
               </div>
             ) : (
               <>
-                <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
+                <div className="divide-y divide-slate-100 sm:hidden dark:divide-slate-800">
                   {currentMonthContributions.map((c) => (
-                    <div key={c.id} className="flex items-center justify-between gap-2 p-4">
+                    <div key={c.id} className="flex items-center justify-between gap-2 px-4 py-3.5">
                       <div className="min-w-0">
                         <p className="truncate font-medium text-slate-900 dark:text-slate-100">
                           {c.fullName}
@@ -468,116 +674,6 @@ export function DashboardView({
                           </Td>
                         </tr>
                       ))}
-                    </tbody>
-                  </TableContainer>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Recent Verified Transactions */}
-        <Card>
-          <CardHeader className="flex items-center justify-between">
-            <div>
-              <CardTitle>
-                {isBn ? "সাম্প্রতিক যাচাইকৃত লেনদেন" : "Recent Verified Transactions"}
-              </CardTitle>
-              <CardDescription>
-                {isBn
-                  ? "সর্বশেষ অনুমোদিত জমা ও খরচ।"
-                  : "Latest approved credits and posted expenses."}
-              </CardDescription>
-            </div>
-            <Link
-              href="/transactions"
-              className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-            >
-              {isBn ? "সম্পূর্ণ লেজার" : "Full ledger"}
-            </Link>
-          </CardHeader>
-          <CardContent className="p-0">
-            {recentTransactions.length === 0 ? (
-              <div className="p-5">
-                <EmptyState
-                  title={
-                    isBn
-                      ? "এখনো কোনো যাচাইকৃত লেনদেন নেই"
-                      : "No verified transactions yet"
-                  }
-                  description={
-                    isBn
-                      ? "অনুমোদিত জমা এবং খরচ এখানে দেখাবে।"
-                      : "Approved deposits and expenses will appear here."
-                  }
-                />
-              </div>
-            ) : (
-              <>
-                <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
-                  {recentTransactions.map((tx) => {
-                    const isCredit = tx.direction === "CREDIT";
-                    return (
-                      <div key={tx.id} className="flex items-center justify-between gap-2 p-4">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                            {tx.description}
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {formatDhakaDate(tx.effectiveDate, lang)}
-                          </p>
-                        </div>
-                        <span
-                          className={`shrink-0 text-sm font-semibold tabular-nums ${
-                            isCredit
-                              ? "text-emerald-700 dark:text-emerald-400"
-                              : "text-rose-700 dark:text-rose-400"
-                          }`}
-                        >
-                          {formatBdt(
-                            isCredit ? tx.amountPoisha : -tx.amountPoisha,
-                            { showPlusSign: true, locale: lang }
-                          )}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="hidden sm:block">
-                  <TableContainer>
-                    <thead>
-                      <tr>
-                        <Th>{isBn ? "তারিখ" : "Date"}</Th>
-                        <Th>{isBn ? "বিবরণ" : "Description"}</Th>
-                        <Th className="text-right">{isBn ? "পরিমাণ" : "Amount"}</Th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
-                      {recentTransactions.map((tx) => {
-                        const isCredit = tx.direction === "CREDIT";
-                        return (
-                          <tr key={tx.id}>
-                            <Td className="whitespace-nowrap text-xs">
-                              {formatDhakaDate(tx.effectiveDate, lang)}
-                            </Td>
-                            <Td className="max-w-xs truncate text-sm">
-                              {tx.description}
-                            </Td>
-                            <Td
-                              className={`text-right font-semibold tabular-nums ${
-                                isCredit
-                                  ? "text-emerald-700 dark:text-emerald-400"
-                                  : "text-rose-700 dark:text-rose-400"
-                              }`}
-                            >
-                              {formatBdt(
-                                isCredit ? tx.amountPoisha : -tx.amountPoisha,
-                                { showPlusSign: true, locale: lang }
-                              )}
-                            </Td>
-                          </tr>
-                        );
-                      })}
                     </tbody>
                   </TableContainer>
                 </div>

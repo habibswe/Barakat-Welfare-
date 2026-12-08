@@ -15,6 +15,8 @@ export default async function AdminAreaLayout({
       userName={ctx.fullName}
       userEmail={ctx.email}
       role={ctx.role}
+      committeeRole={ctx.committeeRole}
+      portal="admin"
     >
       {children}
     </AppShell>

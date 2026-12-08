@@ -18,6 +18,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MonthPicker } from "@/components/ui/date-picker";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FieldWrapper, Input, PasswordInput, Select } from "@/components/ui/input";
 import { RowActionsMenu, type RowActionItem } from "@/components/ui/row-actions-menu";
@@ -447,13 +448,13 @@ export function MembersManager({
                   : "Create an active account immediately with username & password, or send an email invitation link."}
               </CardDescription>
             </div>
-            <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">
+            <div className="flex rounded-full bg-[#F2F1F9] p-1 dark:bg-slate-800">
               <button
                 type="button"
                 onClick={() => setOnboardingTab("direct")}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   onboardingTab === "direct"
-                    ? "bg-white text-emerald-800 shadow-xs dark:bg-slate-900 dark:text-emerald-400"
+                    ? "bg-[#332A92] text-white shadow-xs dark:bg-indigo-600"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                 }`}
               >
@@ -462,9 +463,9 @@ export function MembersManager({
               <button
                 type="button"
                 onClick={() => setOnboardingTab("invite")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   onboardingTab === "invite"
-                    ? "bg-white text-emerald-800 shadow-xs dark:bg-slate-900 dark:text-emerald-400"
+                    ? "bg-[#332A92] text-white shadow-xs dark:bg-indigo-600"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                 }`}
               >
@@ -592,14 +593,10 @@ export function MembersManager({
                       label={isBn ? "শুরুর মাস" : "Start Month"}
                       required
                     >
-                      <Input
+                      <MonthPicker
                         id="direct-start-month"
-                        type="month"
                         value={directJoinedMonth.slice(0, 7)}
-                        onChange={(e) =>
-                          setDirectJoinedMonth(`${e.target.value}-01`)
-                        }
-                        required
+                        onChange={(ym) => setDirectJoinedMonth(`${ym}-01`)}
                       />
                     </FieldWrapper>
                   </div>
@@ -683,12 +680,10 @@ export function MembersManager({
                     label={isBn ? "শুরুর মাস" : "Start Month"}
                     required
                   >
-                    <Input
+                    <MonthPicker
                       id="invite-start-month"
-                      type="month"
                       value={joinedMonth.slice(0, 7)}
-                      onChange={(e) => setJoinedMonth(`${e.target.value}-01`)}
-                      required
+                      onChange={(ym) => setJoinedMonth(`${ym}-01`)}
                     />
                   </FieldWrapper>
                 </div>

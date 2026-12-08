@@ -57,8 +57,11 @@
 2. **Derived Contribution Status (Never Stored):**
    - `contributions` rows never store a `status` column.
    - Status (`PAID`, `PARTIAL`, `PENDING`, `OVERDUE`) is derived in [`src/lib/finance/contributions.ts`](src/lib/finance/contributions.ts) and SQL views from approved `contribution_allocations` vs. `expected_amount` and `last_day_of_month(period_year, period_month)` in `Asia/Dhaka` ([`src/lib/finance/dates.ts`](src/lib/finance/dates.ts)).
-3. **No Self-Approval on Deposits:**
-   - DB constraint `chk_deposits_no_self_review` ensures `reviewed_by IS DISTINCT FROM submitted_by`. Neither an `ADMIN` nor `SUPER_ADMIN` can approve or reject their own deposit.
+3. **Role-Aware Deposit Approval Rules:**
+   - Trigger `trg_deposits_role_aware_self_review` (`enforce_deposit_role_aware_self_review`) + `approve_deposit`/`reject_deposit` RPCs enforce:
+     - `SUPER_ADMIN` can auto-approve their own proxy deposits (`submit_deposit_for_member`) and approve/reject their own pending deposits.
+     - `ADMIN` cannot approve or reject their own deposits (another `ADMIN` or `SUPER_ADMIN` must review).
+     - `MEMBER` deposits require `ADMIN` or `SUPER_ADMIN` approval.
 4. **Immutable Ledger, Audit Trail & Reconciliations:**
    - `ledger_entries`, `audit_logs`, and `bank_reconciliations` have `BEFORE UPDATE OR DELETE` trigger `prevent_mutation()`.
    - Posted `expenses` cannot be deleted or financially edited (`protect_posted_expenses`); corrections must use the reversal workflow (`POSTED` → `REVERSED` + `EXPENSE_REVERSAL` ledger entry).
@@ -76,7 +79,7 @@
 
 ### A. Middleware / Proxy & Auth Flow
 - [`src/proxy.ts`](src/proxy.ts) → delegates to `updateSession()` in [`src/lib/supabase/middleware.ts`](src/lib/supabase/middleware.ts).
-- **Public / Bypass paths:** `/`, `/docs/user-guide.html`, `/api/health`, `/manifest.webmanifest`, `/sw.js`, `/login`, `/forgot-password`, `/auth/callback`, `/_next*`, `/favicon*`, `/icon*`, `/apple-icon*`, `/logo.png`.
+- **Public / Bypass paths:** `/`, `/user-guide`, `/api/health`, `/manifest.webmanifest`, `/sw.js`, `/login`, `/forgot-password`, `/auth/callback`, `/_next*`, `/favicon*`, `/icon*`, `/apple-icon*`, `/logo.png`.
 - **Loop protection:** Authenticated users visiting `/login?error=...` are **not** redirected back to `/` (`!hasLoginError`), preventing `/` ↔ `/login` 307 redirect loops. [`src/app/page.tsx`](src/app/page.tsx) calls `requireMemberContext()` and routes `isAdminRole(ctx.role)` to `/admin/dashboard`.
 - **Role/Context guards:** [`src/lib/auth/guards.ts`](src/lib/auth/guards.ts) provides `getAuthContext()`, `requireMemberContext()`, `requireAdminContext()`, `requireSuperAdminContext()`, and API guards (`requireMemberApiContext`, `requireAdminApiContext`, `requireSuperAdminApiContext`).
 
@@ -135,7 +138,9 @@
 7. [`0007_optional_deposit_proof.sql`](supabase/migrations/0007_optional_deposit_proof.sql) — Makes payment proof upload optional in `submit_deposit` RPC
 8. [`0008_committee_and_policy_metadata.sql`](supabase/migrations/0008_committee_and_policy_metadata.sql) — Adds `groups.monthly_due_day` (default `20`), `group_members.committee_role`, `group_members.committee_term_end`, and `update_committee_role` RPC
 9. [`0009_profile_address.sql`](supabase/migrations/0009_profile_address.sql) — Adds optional `profiles.address` column
-10. [`0010_super_admin_proxy_deposit.sql`](supabase/migrations/0010_super_admin_proxy_deposit.sql) — Adds `submit_deposit_for_member` RPC for `SUPER_ADMIN` proxy deposit entry (auto-approved & ledger-credited for other members; `PENDING` if self)
+10. [`0010_super_admin_proxy_deposit.sql`](supabase/migrations/0010_super_admin_proxy_deposit.sql) — Adds `submit_deposit_for_member` RPC for `SUPER_ADMIN` proxy deposit entry
+11. [`0011_super_admin_self_deposit_rule.sql`](supabase/migrations/0011_super_admin_self_deposit_rule.sql) — Replaces `chk_deposits_no_self_review` with role-aware trigger `trg_deposits_role_aware_self_review` and updates `approve_deposit`, `reject_deposit`, and `submit_deposit_for_member` so `SUPER_ADMIN` can self-submit/auto-approve and self-review while `ADMIN` self-approval remains blocked
+12. [`0012_super_admin_backup_restore.sql`](supabase/migrations/0012_super_admin_backup_restore.sql) — Adds transaction-local `barakat.restore_mode` guard to immutability triggers and `restore_group_backup` RPC for `SUPER_ADMIN` full backup/restore (`/admin/backup`, `/api/admin/backup`, `/api/admin/restore`)
 
 ### 11 Tables & 3 Views
 - **Tables:** `profiles` (with `username`), `groups`, `group_members`, `contributions`, `deposits`, `payment_proofs`, `contribution_allocations`, `expenses`, `ledger_entries`, `audit_logs`, `bank_reconciliations`

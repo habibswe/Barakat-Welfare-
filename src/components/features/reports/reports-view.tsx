@@ -139,13 +139,13 @@ export function ReportsView({
                   <Bar
                     dataKey="depositsBdt"
                     name={isBn ? "অনুমোদিত জমা (৳)" : "Approved Deposits (৳)"}
-                    fill="#15803d"
+                    fill="#332A92"
                     radius={[4, 4, 0, 0]}
                   />
                   <Bar
                     dataKey="expensesBdt"
                     name={isBn ? "নিট খরচ (৳)" : "Net Expenses (৳)"}
-                    fill="#be123c"
+                    fill="#FF4267"
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>
@@ -172,6 +172,7 @@ export function ReportsView({
           <Button
             variant="secondary"
             size="sm"
+            pill
             onClick={exportCsv}
             disabled={memberRows.length === 0}
           >
@@ -192,51 +193,112 @@ export function ReportsView({
               />
             </div>
           ) : (
-            <TableContainer>
-              <thead>
-                <tr>
-                  <Th>{isBn ? "সদস্য" : "Member"}</Th>
-                  <Th className="text-right">{isBn ? "পরিশোধিত" : "Paid"}</Th>
-                  <Th className="text-right">{isBn ? "আংশিক" : "Partial"}</Th>
-                  <Th className="text-right">{isBn ? "অপেক্ষমাণ" : "Pending"}</Th>
-                  <Th className="text-right">{isBn ? "বকেয়া" : "Overdue"}</Th>
-                  <Th className="text-right">{isBn ? "মোট বরাদ্দ" : "Total Allocated"}</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+            <>
+              <div className="divide-y divide-slate-100 sm:hidden dark:divide-slate-800">
                 {memberRows.map((row) => (
-                  <tr key={row.email}>
-                    <Td>
-                      <div className="font-medium text-slate-900 dark:text-slate-100">
-                        {row.memberName}
+                  <div key={row.email} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          {row.memberName}
+                        </p>
+                        <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                          {row.email.endsWith("@member.barakat.local")
+                            ? isBn
+                              ? "ইউজারনেম লগইন"
+                              : "Username login"
+                            : row.email}
+                        </p>
                       </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {row.email.endsWith("@member.barakat.local")
-                          ? isBn
-                            ? "ইউজারনেম লগইন"
-                            : "Username login"
-                          : row.email}
+                      <span className="shrink-0 text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                        {formatBdt(row.totalAllocatedPoisha, { locale: lang })}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-slate-50 p-2 text-center text-[11px] dark:bg-slate-800/60">
+                      <div>
+                        <p className="text-slate-500 dark:text-slate-400">
+                          {isBn ? "পরিশোধিত" : "Paid"}
+                        </p>
+                        <p className="font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+                          {formatLocalizedNumber(row.paidMonths, lang)}
+                        </p>
                       </div>
-                    </Td>
-                    <Td className="text-right font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
-                      {formatLocalizedNumber(row.paidMonths, lang)}
-                    </Td>
-                    <Td className="text-right tabular-nums">
-                      {formatLocalizedNumber(row.partialMonths, lang)}
-                    </Td>
-                    <Td className="text-right tabular-nums">
-                      {formatLocalizedNumber(row.pendingMonths, lang)}
-                    </Td>
-                    <Td className="text-right font-medium text-rose-700 tabular-nums dark:text-rose-400">
-                      {formatLocalizedNumber(row.overdueMonths, lang)}
-                    </Td>
-                    <Td className="text-right font-semibold tabular-nums">
-                      {formatBdt(row.totalAllocatedPoisha, { locale: lang })}
-                    </Td>
-                  </tr>
+                      <div>
+                        <p className="text-slate-500 dark:text-slate-400">
+                          {isBn ? "আংশিক" : "Partial"}
+                        </p>
+                        <p className="font-bold text-slate-800 tabular-nums dark:text-slate-200">
+                          {formatLocalizedNumber(row.partialMonths, lang)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-slate-500 dark:text-slate-400">
+                          {isBn ? "অপেক্ষমাণ" : "Pending"}
+                        </p>
+                        <p className="font-bold text-slate-800 tabular-nums dark:text-slate-200">
+                          {formatLocalizedNumber(row.pendingMonths, lang)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-slate-500 dark:text-slate-400">
+                          {isBn ? "বকেয়া" : "Overdue"}
+                        </p>
+                        <p className="font-bold text-rose-700 tabular-nums dark:text-rose-400">
+                          {formatLocalizedNumber(row.overdueMonths, lang)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </TableContainer>
+              </div>
+              <div className="hidden sm:block">
+                <TableContainer>
+                  <thead>
+                    <tr>
+                      <Th>{isBn ? "সদস্য" : "Member"}</Th>
+                      <Th className="text-right">{isBn ? "পরিশোধিত" : "Paid"}</Th>
+                      <Th className="text-right">{isBn ? "আংশিক" : "Partial"}</Th>
+                      <Th className="text-right">{isBn ? "অপেক্ষমাণ" : "Pending"}</Th>
+                      <Th className="text-right">{isBn ? "বকেয়া" : "Overdue"}</Th>
+                      <Th className="text-right">{isBn ? "মোট বরাদ্দ" : "Total Allocated"}</Th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+                    {memberRows.map((row) => (
+                      <tr key={row.email}>
+                        <Td>
+                          <div className="font-medium text-slate-900 dark:text-slate-100">
+                            {row.memberName}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            {row.email.endsWith("@member.barakat.local")
+                              ? isBn
+                                ? "ইউজারনেম লগইন"
+                                : "Username login"
+                              : row.email}
+                          </div>
+                        </Td>
+                        <Td className="text-right font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
+                          {formatLocalizedNumber(row.paidMonths, lang)}
+                        </Td>
+                        <Td className="text-right tabular-nums">
+                          {formatLocalizedNumber(row.partialMonths, lang)}
+                        </Td>
+                        <Td className="text-right tabular-nums">
+                          {formatLocalizedNumber(row.pendingMonths, lang)}
+                        </Td>
+                        <Td className="text-right font-medium text-rose-700 tabular-nums dark:text-rose-400">
+                          {formatLocalizedNumber(row.overdueMonths, lang)}
+                        </Td>
+                        <Td className="text-right font-semibold tabular-nums">
+                          {formatBdt(row.totalAllocatedPoisha, { locale: lang })}
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </TableContainer>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

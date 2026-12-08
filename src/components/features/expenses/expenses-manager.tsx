@@ -10,8 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DatePicker } from "@/components/ui/date-picker";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FieldWrapper, Input, Select, Textarea } from "@/components/ui/input";
+import { AmountInput, FieldWrapper, Input, Select, Textarea } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination";
 import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate } from "@/lib/finance/dates";
@@ -187,12 +188,11 @@ export function ExpensesManager({
                 label={isBn ? "পরিমাণ (টাকা)" : "Amount (BDT)"}
                 required
               >
-                <Input
+                <AmountInput
                   id="exp-amount"
-                  inputMode="decimal"
                   placeholder="1500.00"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onValueChange={setAmount}
                   required
                 />
               </FieldWrapper>
@@ -220,12 +220,10 @@ export function ExpensesManager({
                 label={isBn ? "খরচের তারিখ" : "Expense Date"}
                 required
               >
-                <Input
+                <DatePicker
                   id="exp-date"
-                  type="date"
                   value={expenseDate}
-                  onChange={(e) => setExpenseDate(e.target.value)}
-                  required
+                  onChange={setExpenseDate}
                 />
               </FieldWrapper>
             </div>
@@ -269,7 +267,12 @@ export function ExpensesManager({
             </FieldWrapper>
 
             <div className="flex justify-end">
-              <Button type="submit" isLoading={submitting}>
+              <Button
+                type="submit"
+                pill
+                className="w-full sm:w-auto"
+                isLoading={submitting}
+              >
                 {isBn ? "খরচ পোস্ট করুন" : "Post Expense"}
               </Button>
             </div>
