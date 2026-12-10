@@ -120,33 +120,34 @@ export function ReportsView({
                 <BarChart data={monthlySeries}>
                   <CartesianGrid
                     strokeDasharray="3 3"
-                    stroke={isDark ? "#334155" : "#e2e8f0"}
+                    stroke={isDark ? "#1F2937" : "#e2e8f0"}
                   />
                   <XAxis
                     dataKey="label"
-                    tick={{ fontSize: 12, fill: isDark ? "#cbd5e1" : "#475569" }}
+                    tick={{ fontSize: 12, fill: isDark ? "#94a3b8" : "#475569" }}
                   />
                   <YAxis
-                    tick={{ fontSize: 12, fill: isDark ? "#cbd5e1" : "#475569" }}
+                    tick={{ fontSize: 12, fill: isDark ? "#94a3b8" : "#475569" }}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: isDark ? "#0f172a" : "#ffffff",
-                      borderColor: isDark ? "#334155" : "#e2e8f0",
+                      backgroundColor: isDark ? "#151A25" : "#ffffff",
+                      borderColor: isDark ? "#1F2937" : "#e2e8f0",
+                      borderRadius: "12px",
                       color: isDark ? "#f8fafc" : "#0f172a",
                     }}
                   />
                   <Bar
                     dataKey="depositsBdt"
                     name={isBn ? "অনুমোদিত জমা (৳)" : "Approved Deposits (৳)"}
-                    fill="#332A92"
-                    radius={[4, 4, 0, 0]}
+                    fill={isDark ? "#4F46E5" : "#2E2A85"}
+                    radius={[6, 6, 0, 0]}
                   />
                   <Bar
                     dataKey="expensesBdt"
                     name={isBn ? "নিট খরচ (৳)" : "Net Expenses (৳)"}
-                    fill="#FF4267"
-                    radius={[4, 4, 0, 0]}
+                    fill="#F43F5E"
+                    radius={[6, 6, 0, 0]}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -194,12 +195,12 @@ export function ReportsView({
             </div>
           ) : (
             <>
-              <div className="divide-y divide-slate-100 sm:hidden dark:divide-slate-800">
+              <div className="divide-y divide-slate-100 sm:hidden dark:divide-[#1F2937]">
                 {memberRows.map((row) => (
                   <div key={row.email} className="space-y-2.5 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
                           {row.memberName}
                         </p>
                         <p className="truncate text-xs text-slate-500 dark:text-slate-400">
@@ -210,16 +211,16 @@ export function ReportsView({
                             : row.email}
                         </p>
                       </div>
-                      <span className="shrink-0 text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                      <span className="shrink-0 text-sm font-bold text-slate-900 tabular-nums dark:text-white">
                         {formatBdt(row.totalAllocatedPoisha, { locale: lang })}
                       </span>
                     </div>
-                    <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-slate-50 p-2 text-center text-[11px] dark:bg-slate-800/60">
+                    <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-slate-100 p-2 text-center text-[11px] dark:bg-[#1B2130]">
                       <div>
                         <p className="text-slate-500 dark:text-slate-400">
                           {isBn ? "পরিশোধিত" : "Paid"}
                         </p>
-                        <p className="font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+                        <p className="font-bold text-emerald-500 tabular-nums">
                           {formatLocalizedNumber(row.paidMonths, lang)}
                         </p>
                       </div>
@@ -227,7 +228,7 @@ export function ReportsView({
                         <p className="text-slate-500 dark:text-slate-400">
                           {isBn ? "আংশিক" : "Partial"}
                         </p>
-                        <p className="font-bold text-slate-800 tabular-nums dark:text-slate-200">
+                        <p className="font-bold text-sky-500 tabular-nums">
                           {formatLocalizedNumber(row.partialMonths, lang)}
                         </p>
                       </div>
@@ -235,7 +236,7 @@ export function ReportsView({
                         <p className="text-slate-500 dark:text-slate-400">
                           {isBn ? "অপেক্ষমাণ" : "Pending"}
                         </p>
-                        <p className="font-bold text-slate-800 tabular-nums dark:text-slate-200">
+                        <p className="font-bold text-amber-500 tabular-nums">
                           {formatLocalizedNumber(row.pendingMonths, lang)}
                         </p>
                       </div>
@@ -243,7 +244,7 @@ export function ReportsView({
                         <p className="text-slate-500 dark:text-slate-400">
                           {isBn ? "বকেয়া" : "Overdue"}
                         </p>
-                        <p className="font-bold text-rose-700 tabular-nums dark:text-rose-400">
+                        <p className="font-bold text-orange-600 tabular-nums dark:text-orange-400">
                           {formatLocalizedNumber(row.overdueMonths, lang)}
                         </p>
                       </div>
@@ -263,11 +264,11 @@ export function ReportsView({
                       <Th className="text-right">{isBn ? "মোট বরাদ্দ" : "Total Allocated"}</Th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-[#1F2937] dark:bg-[#151A25]">
                     {memberRows.map((row) => (
                       <tr key={row.email}>
                         <Td>
-                          <div className="font-medium text-slate-900 dark:text-slate-100">
+                          <div className="font-bold text-slate-900 dark:text-white">
                             {row.memberName}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -278,19 +279,19 @@ export function ReportsView({
                               : row.email}
                           </div>
                         </Td>
-                        <Td className="text-right font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
+                        <Td className="text-right font-bold text-emerald-500 tabular-nums">
                           {formatLocalizedNumber(row.paidMonths, lang)}
                         </Td>
-                        <Td className="text-right tabular-nums">
+                        <Td className="text-right font-semibold text-sky-500 tabular-nums">
                           {formatLocalizedNumber(row.partialMonths, lang)}
                         </Td>
-                        <Td className="text-right tabular-nums">
+                        <Td className="text-right font-semibold text-amber-500 tabular-nums">
                           {formatLocalizedNumber(row.pendingMonths, lang)}
                         </Td>
-                        <Td className="text-right font-medium text-rose-700 tabular-nums dark:text-rose-400">
+                        <Td className="text-right font-bold text-orange-600 tabular-nums dark:text-orange-400">
                           {formatLocalizedNumber(row.overdueMonths, lang)}
                         </Td>
-                        <Td className="text-right font-semibold tabular-nums">
+                        <Td className="text-right font-bold text-slate-900 tabular-nums dark:text-white">
                           {formatBdt(row.totalAllocatedPoisha, { locale: lang })}
                         </Td>
                       </tr>

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { requireMemberContext } from "@/lib/auth/guards";
+import { getUserNotifications } from "@/lib/queries/notifications";
 import { AppShell } from "@/components/layout/app-shell";
 
 export default async function MemberAreaLayout({
@@ -8,6 +9,10 @@ export default async function MemberAreaLayout({
   children: React.ReactNode;
 }) {
   const ctx = await requireMemberContext();
+  const { items: notifications } = await getUserNotifications(
+    ctx.userId,
+    ctx.groupId
+  );
 
   return (
     <AppShell
@@ -17,6 +22,7 @@ export default async function MemberAreaLayout({
       role={ctx.role}
       committeeRole={ctx.committeeRole}
       portal="member"
+      notifications={notifications}
     >
       {children}
     </AppShell>

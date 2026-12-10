@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#047857",
+  themeColor: "#2E2A85",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -40,7 +40,7 @@ export default async function RootLayout({
     <html lang={lang} className={theme === "dark" ? "dark" : undefined}>
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100"
+        className="min-h-screen bg-[#F8F9FC] text-slate-900 antialiased dark:bg-[#0B0E14] dark:text-slate-100"
       >
         <PreferencesProvider initialLang={lang} initialTheme={theme}>
           <PwaRegister />

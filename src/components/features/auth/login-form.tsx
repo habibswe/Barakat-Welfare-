@@ -89,7 +89,7 @@ export function LoginForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
+        <CardTitle className="text-[18px]">
           {isBn ? "আপনার অ্যাকাউন্টে লগইন করুন" : "Sign in to your account"}
         </CardTitle>
         <CardDescription>
@@ -114,11 +114,7 @@ export function LoginForm({
               autoCapitalize="none"
               autoCorrect="off"
               autoComplete="username"
-              placeholder={
-                isBn
-                  ? "ইউজারনেম অথবা ইমেইল"
-                  : "Username or email"
-              }
+              placeholder={isBn ? "ইউজারনেম অথবা ইমেইল" : "Username or email"}
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               required
@@ -144,7 +140,7 @@ export function LoginForm({
           <div className="flex items-center justify-end">
             <Link
               href="/forgot-password"
-              className="text-xs font-semibold text-[#332A92] hover:text-[#241D6E] hover:underline dark:text-indigo-400 dark:hover:text-indigo-300"
+              className="text-xs font-semibold text-[#2E2A85] hover:underline dark:text-[#A5B4FC]"
             >
               {isBn ? "পাসওয়ার্ড ভুলে গেছেন?" : "Forgot password?"}
             </Link>
@@ -156,45 +152,46 @@ export function LoginForm({
         </form>
       </CardContent>
 
+      {/* Post-Login Portal Chooser (Bottom Sheet on Mobile <1024px, Centered Modal on >=1024px) */}
       {portalChoiceOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-xs sm:items-center sm:p-4 dark:bg-slate-950/75"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] lg:items-center lg:p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="portal-choice-title"
         >
-          <div className="w-full max-w-md rounded-t-3xl border border-slate-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:p-6 dark:border-slate-800 dark:bg-slate-900">
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200 sm:hidden dark:bg-slate-700" />
+          <div className="w-full max-w-md rounded-t-[28px] border border-slate-200/80 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl animate-[bws-slideup_0.25s_cubic-bezier(0.2,0.8,0.2,1)] lg:rounded-3xl lg:p-6 lg:animate-[bws-fadein_0.2s_ease-out] dark:border-[#1F2937] dark:bg-[#151A25]">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 lg:hidden dark:bg-[#2A3344]" />
             <h2
               id="portal-choice-title"
-              className="text-lg font-bold text-slate-900 dark:text-slate-100"
+              className="text-[18px] font-bold text-slate-900 dark:text-white"
             >
               {isBn ? "আপনি কোথায় প্রবেশ করতে চান?" : "Where would you like to enter?"}
             </h2>
-            <p className="mt-1 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+            <p className="mt-1 text-[12.5px] leading-snug text-slate-500 dark:text-slate-400">
               {isBn
-                ? "আপনার অ্যাডমিন ও ব্যক্তিগত পোর্টাল আলাদা রাখা হয়েছে। যেকোনো সময় সাইডবার থেকে পরিবর্তন করতে পারবেন।"
-                : "Your Member and Admin portals are separated. You can switch anytime from the sidebar."}
+                ? "আপনার অ্যাডমিন ও ব্যক্তিগত পোর্টাল আলাদা রাখা হয়েছে। যেকোনো সময় সাইডবার থেকে পোর্টাল পরিবর্তন করতে পারবেন।"
+                : "Your Member and Admin portals are separated. You can switch portals anytime from the sidebar."}
             </p>
 
             <div className="mt-5 space-y-3">
               <button
                 type="button"
                 onClick={() => window.location.assign("/dashboard")}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-all hover:border-[#332A92]/40 hover:bg-[#F2F1F9]/50 active:scale-[0.99] dark:border-slate-700 dark:bg-slate-800/70 dark:hover:border-indigo-500"
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-all hover:border-[#2E2A85]/40 hover:bg-[#F1F0FB]/60 active:scale-[0.99] dark:border-[#1F2937] dark:bg-[#0F131C] dark:hover:border-[#4F46E5]"
               >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F2F1F9] text-[#332A92] dark:bg-indigo-950 dark:text-indigo-300">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#EEEDFB] text-[#2E2A85] dark:bg-[#4F46E5]/15 dark:text-[#A5B4FC]">
                     <User className="h-5 w-5" />
                   </span>
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
                       {isBn ? "আমার পোর্টাল (সদস্য)" : "My Portal (Member)"}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {isBn
                         ? "ব্যক্তিগত ড্যাশবোর্ড, চাঁদা, জমা দিন ও প্রোফাইল"
-                        : "Personal dashboard, contributions, deposit & profile"}
+                        : "Personal dashboard, dues, deposit & profile"}
                     </p>
                   </div>
                 </div>
@@ -203,25 +200,25 @@ export function LoginForm({
 
               <button
                 type="button"
-                onClick={() => window.location.assign("/admin/dashboard")}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#332A92]/25 bg-[#F2F1F9] p-4 text-left transition-all hover:bg-[#E7E5F6] active:scale-[0.99] dark:border-indigo-700/60 dark:bg-indigo-950/50 dark:hover:bg-indigo-950/80"
+                onClick={() => window.location.assign("/admin")}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#2E2A85]/25 bg-[#F1F0FB] p-4 text-left transition-all hover:bg-[#E7E5F9] active:scale-[0.99] dark:border-[#4F46E5]/50 dark:bg-[#4F46E5]/12 dark:hover:bg-[#4F46E5]/20"
               >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#332A92] text-white dark:bg-indigo-600">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#2E2A85] text-white dark:bg-[#4F46E5]">
                     <ShieldCheck className="h-5 w-5" />
                   </span>
                   <div>
-                    <p className="text-sm font-bold text-[#332A92] dark:text-indigo-200">
+                    <p className="text-sm font-bold text-[#2E2A85] dark:text-[#C7D2FE]">
                       {isBn ? "অ্যাডমিন পোর্টাল" : "Admin Portal"}
                     </p>
-                    <p className="text-xs text-slate-600 dark:text-indigo-300/80">
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
                       {isBn
-                        ? "জমা অনুমোদন, খরচ, সদস্য, রিপোর্ট ও সেটিংস"
-                        : "Deposit approvals, expenses, members, reports & settings"}
+                        ? "জমা অনুমোদন, খরচ, সদস্য, রিপোর্ট ও অডিট"
+                        : "Deposit approvals, expenses, members, reports & audit"}
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#332A92] dark:text-indigo-300" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#2E2A85] dark:text-[#A5B4FC]" />
               </button>
             </div>
           </div>

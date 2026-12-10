@@ -13,6 +13,7 @@ import { getPaginationRange } from "@/lib/pagination";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type {
   ContributionDerivedStatus,
+  DepositPaymentMethod,
   DepositStatus,
   LedgerDirection,
   LedgerEntryType,
@@ -138,6 +139,7 @@ export interface DepositSummaryItem {
   unallocatedPoisha: number;
   depositDate: string;
   bankReference: string;
+  paymentMethod: DepositPaymentMethod;
   note: string | null;
   requestedAllocations: RequestedAllocation[];
   status: DepositStatus;
@@ -146,6 +148,23 @@ export interface DepositSummaryItem {
   rejectionReason: string | null;
   hasProof: boolean;
   createdAt: string;
+}
+
+function inferDepositPaymentMethod(
+  rawMethod: unknown,
+  note: string | null
+): DepositPaymentMethod {
+  const upper = typeof rawMethod === "string" ? rawMethod.trim().toUpperCase() : "";
+  if (upper === "CASH" || upper === "BKASH" || upper === "NAGAD") {
+    return upper;
+  }
+  if (note) {
+    const lowerNote = note.toLowerCase();
+    if (lowerNote.includes("bkash") || lowerNote.includes("বিকাশ")) return "BKASH";
+    if (lowerNote.includes("nagad") || lowerNote.includes("নগদ (মোবাইল)")) return "NAGAD";
+    if (lowerNote.includes("cash") || lowerNote.includes("হাতে-হাতে")) return "CASH";
+  }
+  return "BANK";
 }
 
 function mapDepositRow(row: Record<string, unknown>): DepositSummaryItem {
@@ -164,6 +183,8 @@ function mapDepositRow(row: Record<string, unknown>): DepositSummaryItem {
     })
     .filter((x): x is RequestedAllocation => x !== null && Number.isFinite(x.year));
 
+  const noteStr = row.note ? String(row.note) : null;
+
   return {
     id: String(row.id),
     memberId: String(row.member_id),
@@ -175,7 +196,8 @@ function mapDepositRow(row: Record<string, unknown>): DepositSummaryItem {
     unallocatedPoisha: parseBdtToPoisha(String(row.unallocated_amount ?? "0")),
     depositDate: String(row.deposit_date),
     bankReference: String(row.bank_reference),
-    note: row.note ? String(row.note) : null,
+    paymentMethod: inferDepositPaymentMethod(row.payment_method, noteStr),
+    note: noteStr,
     requestedAllocations,
     status: String(row.status) as DepositStatus,
     reviewedByName: row.reviewed_by_name ? String(row.reviewed_by_name) : null,

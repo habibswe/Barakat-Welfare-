@@ -24,6 +24,7 @@ export async function GET() {
     ledgerRes,
     reconciliationsRes,
     auditRes,
+    notificationsRes,
   ] = await Promise.all([
     adminClient.from("groups").select("*").eq("id", groupId).single(),
     adminClient.from("group_members").select("*").eq("group_id", groupId),
@@ -35,6 +36,7 @@ export async function GET() {
     adminClient.from("ledger_entries").select("*").eq("group_id", groupId),
     adminClient.from("bank_reconciliations").select("*").eq("group_id", groupId),
     adminClient.from("audit_logs").select("*").eq("group_id", groupId),
+    adminClient.from("notifications").select("*").eq("group_id", groupId),
   ]);
 
   const errors = [
@@ -87,9 +89,9 @@ export async function GET() {
     );
   }
 
-  // Export storage files (payment-proofs & expense-receipts)
+  // Export storage files (payment-proofs, expense-receipts & bank-statements)
   const storageFiles: Array<{
-    bucket: "payment-proofs" | "expense-receipts";
+    bucket: "payment-proofs" | "expense-receipts" | "bank-statements";
     path: string;
     contentType: string;
     base64: string;
@@ -135,6 +137,26 @@ export async function GET() {
     }
   }
 
+  for (const recon of reconciliationsRes.data ?? []) {
+    if (!recon.statement_path) continue;
+    try {
+      const { data: blob } = await adminClient.storage
+        .from("bank-statements")
+        .download(recon.statement_path);
+      if (blob) {
+        const buffer = Buffer.from(await blob.arrayBuffer());
+        storageFiles.push({
+          bucket: "bank-statements",
+          path: recon.statement_path,
+          contentType: blob.type || "application/octet-stream",
+          base64: buffer.toString("base64"),
+        });
+      }
+    } catch {
+      // Skip missing storage object gracefully
+    }
+  }
+
   const today = getDhakaToday();
   const payload = {
     version: 1,
@@ -151,6 +173,7 @@ export async function GET() {
     expenses: expensesRes.data ?? [],
     ledger_entries: ledgerRes.data ?? [],
     bank_reconciliations: reconciliationsRes.data ?? [],
+    notifications: notificationsRes.error ? [] : notificationsRes.data ?? [],
     audit_logs: auditRes.data ?? [],
     storageFiles,
   };

@@ -1,18 +1,22 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { allocateCreditAction } from "@/actions/deposits";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Alert } from "@/components/ui/alert";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Badge, statusToBadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MonthPicker } from "@/components/ui/date-picker";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AmountInput, Input, Select } from "@/components/ui/input";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { PaginationControls } from "@/components/ui/pagination";
-import { TableContainer, Td, Th } from "@/components/ui/table";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { formatDhakaDate, formatMonthLabel, getMonthName } from "@/lib/finance/dates";
 import {
   formatBdt,
@@ -29,22 +33,30 @@ import type {
 } from "@/lib/queries/financial";
 import type { ContributionDerivedStatus } from "@/types/domain";
 
-const STATUS_BADGE: Record<ContributionDerivedStatus, BadgeTone> = {
-  PAID: "success",
-  PARTIAL: "info",
-  PENDING: "warning",
-  OVERDUE: "danger",
+const STATUS_ACCENT_BAR: Record<ContributionDerivedStatus, string> = {
+  PAID: "bg-emerald-500",
+  PARTIAL: "bg-sky-500",
+  PENDING: "bg-amber-500",
+  OVERDUE: "bg-orange-600",
 };
+
+export interface MemberContactMeta {
+  username: string | null;
+  phone: string | null;
+  lastDepositDate: string | null;
+}
 
 export function ContributionsView({
   contributions,
   unallocatedDeposits,
+  memberMeta = {},
   currentMemberId,
   defaultYear,
   defaultMonth,
 }: {
   contributions: ContributionSummaryItem[];
   unallocatedDeposits: DepositSummaryItem[];
+  memberMeta?: Record<string, MemberContactMeta>;
   currentMemberId: string;
   defaultYear: number;
   defaultMonth: number;
@@ -53,12 +65,13 @@ export function ContributionsView({
   const { lang } = usePreferences();
   const isBn = lang === "bn";
 
-  const [scope, setScope] = React.useState<"MINE" | "ALL">("ALL");
+  const [scope, setScope] = React.useState<"ALL" | "MINE" | "UNPAID">("ALL");
   const [search, setSearch] = React.useState("");
-  const [selectedYear, setSelectedYear] = React.useState<number>(defaultYear);
-  const [selectedMonth, setSelectedMonth] = React.useState<number | "ALL">(
-    defaultMonth
+  const [periodYm, setPeriodYm] = React.useState<string>(
+    `${defaultYear}-${String(defaultMonth).padStart(2, "0")}`
   );
+  const [allMonthsForMine, setAllMonthsForMine] = React.useState(false);
+  const [expandedId, setExpandedId] = React.useState<string | null>(null);
   const [page, setPage] = React.useState(1);
   const pageSize = 20;
 
@@ -78,11 +91,13 @@ export function ContributionsView({
   } | null>(null);
   const [allocating, setAllocating] = React.useState(false);
 
-  const availableYears = React.useMemo(() => {
-    const set = new Set<number>([defaultYear]);
-    for (const c of contributions) set.add(c.periodYear);
-    return Array.from(set).sort((a, b) => b - a);
-  }, [contributions, defaultYear]);
+  const selectedPeriod = React.useMemo(() => {
+    const parts = periodYm.split("-");
+    return {
+      year: Number(parts[0]) || defaultYear,
+      month: Number(parts[1]) || defaultMonth,
+    };
+  }, [periodYm, defaultYear, defaultMonth]);
 
   const ownSummary = React.useMemo(() => {
     const mine = contributions.filter((c) => c.memberId === currentMemberId);
@@ -93,18 +108,41 @@ export function ContributionsView({
     };
   }, [contributions, currentMemberId]);
 
+  const periodItems = React.useMemo(
+    () =>
+      contributions.filter(
+        (c) =>
+          allMonthsForMine ||
+          (c.periodYear === selectedPeriod.year &&
+            c.periodMonth === selectedPeriod.month)
+      ),
+    [contributions, allMonthsForMine, selectedPeriod]
+  );
+
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    return contributions.filter((c) => {
+    return periodItems.filter((c) => {
       if (scope === "MINE" && c.memberId !== currentMemberId) return false;
-      if (c.periodYear !== selectedYear) return false;
-      if (selectedMonth !== "ALL" && c.periodMonth !== selectedMonth) return false;
-      if (q && !c.fullName.toLowerCase().includes(q) && !c.email.toLowerCase().includes(q)) {
-        return false;
+      if (scope === "UNPAID" && c.remainingPoisha <= 0) return false;
+      if (q) {
+        const meta = memberMeta[c.memberId];
+        const uname = meta?.username?.toLowerCase() ?? "";
+        const phone = meta?.phone ?? "";
+        if (
+          !c.fullName.toLowerCase().includes(q) &&
+          !c.email.toLowerCase().includes(q) &&
+          !uname.includes(q) &&
+          !phone.includes(q)
+        ) {
+          return false;
+        }
       }
       return true;
     });
-  }, [contributions, scope, currentMemberId, selectedYear, selectedMonth, search]);
+  }, [periodItems, scope, currentMemberId, search, memberMeta]);
+
+  const paidInPeriod = periodItems.filter((c) => c.derivedStatus === "PAID").length;
+  const leftInPeriod = Math.max(0, periodItems.length - paidInPeriod);
 
   const paged = React.useMemo(
     () => slicePage(filtered, page, pageSize),
@@ -136,58 +174,50 @@ export function ContributionsView({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <Card className="col-span-2 border-[#332A92]/15 bg-[#F2F1F9] sm:col-span-1 dark:border-indigo-900/50 dark:bg-indigo-950/40">
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#332A92]/80 dark:text-indigo-300/80">
-              {isBn ? "আমার মোট পরিশোধিত" : "My Total Approved Paid"}
-            </p>
-            <p className="mt-1 text-xl font-bold text-[#332A92] tabular-nums dark:text-indigo-200">
-              {formatBdt(ownSummary.totalPaidPoisha, { locale: lang })}
-            </p>
-          </CardContent>
+    <div className="space-y-4">
+      {/* Prototype 3 Left-Bordered Personal Metric Cards */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+        <Card className="border-l-4 border-l-emerald-500 p-3 sm:p-4">
+          <p className="min-h-[30px] text-[11px] leading-tight text-slate-500 sm:min-h-0 sm:text-xs dark:text-slate-400">
+            {isBn ? "আমার মোট পরিশোধিত" : "My total paid"}
+          </p>
+          <p className="mt-1 text-[17px] font-bold text-emerald-500 tabular-nums sm:text-xl">
+            {formatBdt(ownSummary.totalPaidPoisha, { locale: lang })}
+          </p>
         </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {isBn ? "আমার বাকি চাঁদা" : "My Remaining Due"}
-            </p>
-            <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums sm:text-xl dark:text-slate-100">
-              {formatBdt(ownSummary.totalDuePoisha, { locale: lang })}
-            </p>
-          </CardContent>
+
+        <Card className="border-l-4 border-l-amber-500 p-3 sm:p-4">
+          <p className="min-h-[30px] text-[11px] leading-tight text-slate-500 sm:min-h-0 sm:text-xs dark:text-slate-400">
+            {isBn ? "আমার বাকি চাঁদা" : "My pending dues"}
+          </p>
+          <p className="mt-1 text-[17px] font-bold text-amber-500 tabular-nums sm:text-xl">
+            {formatBdt(ownSummary.totalDuePoisha, { locale: lang })}
+          </p>
         </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {isBn ? "আমার বকেয়া মাস" : "My Overdue Months"}
-            </p>
-            <p
-              className={`mt-1 text-lg font-bold tabular-nums sm:text-xl ${
-                ownSummary.overdueCount > 0
-                  ? "text-rose-700 dark:text-rose-400"
-                  : "text-slate-900 dark:text-slate-100"
-              }`}
-            >
-              {formatLocalizedNumber(ownSummary.overdueCount, lang)}
-            </p>
-          </CardContent>
+
+        <Card className="border-l-4 border-l-orange-600 p-3 sm:p-4">
+          <p className="min-h-[30px] text-[11px] leading-tight text-slate-500 sm:min-h-0 sm:text-xs dark:text-slate-400">
+            {isBn ? "বকেয়া মাস" : "Overdue months"}
+          </p>
+          <p className="mt-1 text-[17px] font-bold text-orange-600 tabular-nums sm:text-xl dark:text-orange-400">
+            {formatLocalizedNumber(ownSummary.overdueCount, lang)}
+          </p>
         </Card>
       </div>
 
+      {/* Unallocated Credit Allocator (when member has excess approved credit) */}
       {unallocatedDeposits.length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle>
               {isBn
                 ? "অবরাদ্দকৃত ক্রেডিট ব্যবহার করুন"
-                : "Allocate Your Unallocated Deposit Credit"}
+                : "Allocate unallocated deposit credit"}
             </CardTitle>
             <CardDescription>
               {isBn
                 ? "আপনার অনুমোদিত ডিপোজিটের অব্যবহৃত ক্রেডিট নির্দিষ্ট মাসে বরাদ্দ করুন।"
-                : "You have approved deposit credit not yet applied to a specific contribution month."}
+                : "Apply your approved unallocated deposit credit to a target contribution month."}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -198,8 +228,8 @@ export function ContributionsView({
 
               <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="lg:col-span-2">
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {isBn ? "অনুমোদিত ডিপোজিট" : "Approved Deposit"}
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                    {isBn ? "অনুমোদিত ডিপোজিট" : "Approved deposit"}
                   </label>
                   <Select
                     value={allocDepositId}
@@ -227,8 +257,8 @@ export function ContributionsView({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {isBn ? "লক্ষ্য মাস" : "Target Month"}
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                    {isBn ? "লক্ষ্য মাস" : "Target month"}
                   </label>
                   <Select
                     value={allocMonth}
@@ -243,7 +273,7 @@ export function ContributionsView({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
                     {isBn ? "বছর" : "Year"}
                   </label>
                   <Select
@@ -275,233 +305,294 @@ export function ContributionsView({
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* Filter & Search Card */}
+      <Card className="p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <CardTitle>
-              {isBn ? "সদস্যদের চাঁদার অবস্থা" : "Member Contribution Status"}
-            </CardTitle>
-            <CardDescription>
+            <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">
+              {isBn ? "সদস্যদের চাঁদার অবস্থা" : "Member dues status"}
+            </h2>
+            <p className="text-[12px] text-slate-500 dark:text-slate-400">
               {isBn
                 ? "অনুমোদিত ডিপোজিট বরাদ্দ এবং মাস-শেষের সময়সীমা থেকে হিসাবকৃত।"
-                : "Statuses are derived exclusively from approved deposit allocations and Asia/Dhaka month-end deadlines."}
-            </CardDescription>
+                : "Computed from approved allocations and month-end deadlines."}
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap shrink-0">
-            <div className="relative w-full sm:w-44">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder={isBn ? "সদস্য খুঁজুন..." : "Search member..."}
-                className="h-9 pl-8"
-                aria-label="Search member contributions"
-              />
-            </div>
-            <div className="inline-flex h-10 shrink-0 items-center rounded-full bg-[#F2F1F9] p-1 dark:bg-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setScope("ALL");
-                  setPage(1);
-                }}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
-                  scope === "ALL"
-                    ? "bg-[#332A92] text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                }`}
-              >
-                {isBn ? "সকল সদস্য" : "All Members"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setScope("MINE");
-                  setSelectedMonth("ALL");
-                  setPage(1);
-                }}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
-                  scope === "MINE"
-                    ? "bg-[#332A92] text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                }`}
-              >
-                {isBn ? "আমার চাঁদা" : "My Contributions"}
-              </button>
-            </div>
-            <Select
-              aria-label="Filter year"
-              value={selectedYear}
-              onChange={(e) => {
-                setSelectedYear(Number(e.target.value));
+          {scope === "MINE" ? (
+            <button
+              type="button"
+              onClick={() => {
+                setAllMonthsForMine((prev) => !prev);
                 setPage(1);
               }}
-              className="h-9 w-[88px]"
+              className="rounded-full bg-[#EEEDFB] px-3 py-1 text-xs font-semibold text-[#2E2A85] ring-1 ring-[#2E2A85]/10 dark:bg-[#4F46E5]/15 dark:text-[#C7D2FE]"
             >
-              {availableYears.map((y) => (
-                <option key={y} value={y}>
-                  {formatLocalizedNumber(y, lang)}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label="Filter month"
-              value={selectedMonth}
-              onChange={(e) => {
-                setSelectedMonth(
-                  e.target.value === "ALL" ? "ALL" : Number(e.target.value)
-                );
-                setPage(1);
-              }}
-              className="h-9 w-[132px]"
-            >
-              <option value="ALL">{isBn ? "সকল মাস" : "All Months"}</option>
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m}>
-                  {getMonthName(m, lang)}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {filtered.length === 0 ? (
-            <div className="p-5">
-              <EmptyState
-                title={
-                  isBn
-                    ? "এই সময়কালে কোনো চাঁদার রেকর্ড নেই"
-                    : "No contributions found for this period"
-                }
-                description={
-                  isBn
-                    ? "অন্য মাস বা বছর নির্বাচন করে দেখুন।"
-                    : "Select another year or month filter to inspect contribution records."
-                }
-              />
-            </div>
-          ) : (
-            <>
-              <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
-                {paged.items.map((c) => (
-                  <div key={c.id} className="space-y-2 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-900 dark:text-slate-100">
-                          {c.fullName}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {formatMonthLabel(c.periodYear, c.periodMonth, lang)} ·{" "}
-                          {isBn ? "শেষ তারিখ" : "Due"}{" "}
-                          {formatDhakaDate(c.dueDate, lang)}
-                        </p>
-                      </div>
-                      <Badge tone={STATUS_BADGE[c.derivedStatus]}>
-                        {translateContributionStatus(c.derivedStatus, lang)}
-                      </Badge>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs">
-                      <div>
-                        <span className="block text-slate-400">
-                          {isBn ? "নির্ধারিত" : "Expected"}
-                        </span>
-                        <span className="font-medium tabular-nums">
-                          {formatBdt(c.expectedPoisha, { locale: lang })}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-slate-400">
-                          {isBn ? "জমা" : "Paid"}
-                        </span>
-                        <span className="font-medium text-emerald-800 tabular-nums dark:text-emerald-400">
-                          {formatBdt(c.approvedAllocatedPoisha, { locale: lang })}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-slate-400">
-                          {isBn ? "বাকি" : "Remaining"}
-                        </span>
-                        <span className="font-medium tabular-nums">
-                          {formatBdt(c.remainingPoisha, { locale: lang })}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {allMonthsForMine
+                ? isBn
+                  ? "নির্দিষ্ট মাস দেখুন"
+                  : "Filter single month"
+                : isBn
+                  ? "আমার সব মাস দেখুন"
+                  : "Show all my months"}
+            </button>
+          ) : null}
+        </div>
 
-              <div className="hidden sm:block">
-                <TableContainer>
-                  <thead>
-                    <tr>
-                      <Th>{isBn ? "সদস্য" : "Member"}</Th>
-                      <Th>{isBn ? "মাস" : "Period"}</Th>
-                      <Th>{isBn ? "শেষ তারিখ" : "Deadline"}</Th>
-                      <Th className="text-right">
-                        {isBn ? "নির্ধারিত" : "Expected"}
-                      </Th>
-                      <Th className="text-right">
-                        {isBn ? "অনুমোদিত জমা" : "Approved Paid"}
-                      </Th>
-                      <Th className="text-right">
-                        {isBn ? "বাকি" : "Remaining"}
-                      </Th>
-                      <Th>{isBn ? "অবস্থা" : "Status"}</Th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
-                    {paged.items.map((c) => (
-                      <tr key={c.id}>
-                        <Td>
-                          <div className="font-medium text-slate-900 dark:text-slate-100">
+        <div className="mt-3 grid gap-3 lg:grid-cols-12 lg:items-center">
+          {/* Search Input */}
+          <div className="relative lg:col-span-5">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder={isBn ? "সদস্য খুঁজুন..." : "Search members..."}
+              className="pr-9 pl-10"
+              aria-label={isBn ? "সদস্য খুঁজুন" : "Search members"}
+            />
+            {search ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : null}
+          </div>
+
+          {/* 3-Way Segmented Control */}
+          <div className="lg:col-span-4">
+            <SegmentedControl
+              fullWidth
+              value={scope}
+              onChange={(val) => {
+                setScope(val);
+                if (val !== "MINE") setAllMonthsForMine(false);
+                setPage(1);
+              }}
+              options={[
+                { value: "ALL", label: isBn ? "সকল সদস্য" : "All members" },
+                { value: "MINE", label: isBn ? "আমার চাঁদা" : "My dues" },
+                { value: "UNPAID", label: isBn ? "বকেয়া" : "Unpaid" },
+              ]}
+            />
+          </div>
+
+          {/* Month Picker + Paid/Left Counter */}
+          <div className="flex items-center gap-2.5 lg:col-span-3">
+            <div className="min-w-0 flex-1">
+              <MonthPicker
+                value={periodYm}
+                disabled={allMonthsForMine}
+                onChange={(nextYm) => {
+                  setPeriodYm(nextYm);
+                  setAllMonthsForMine(false);
+                  setPage(1);
+                }}
+              />
+            </div>
+            {!allMonthsForMine ? (
+              <span className="shrink-0 text-[12px] text-slate-500 tabular-nums dark:text-slate-400">
+                {formatLocalizedNumber(paidInPeriod, lang)}{" "}
+                {isBn ? "পরিশোধিত" : "paid"} ·{" "}
+                {formatLocalizedNumber(leftInPeriod, lang)}{" "}
+                {isBn ? "বাকি" : "left"}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </Card>
+
+      {/* Expandable Member Breakdown Cards (Responsive Grid on Desktop) */}
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<Search className="h-4 w-4" />}
+          title={
+            isBn ? "কোনো সদস্য পাওয়া যায়নি" : "No contribution records found"
+          }
+          description={
+            isBn
+              ? "অনুসন্ধান বা ফিল্টার পরিবর্তন করে দেখুন।"
+              : "Try another search, filter, or contribution month."
+          }
+        />
+      ) : (
+        <div className="space-y-3">
+          <div className="grid gap-3 lg:grid-cols-2">
+            {paged.items.map((c) => {
+              const isExpanded = expandedId === c.id;
+              const isSelf = c.memberId === currentMemberId;
+              const pct =
+                c.expectedPoisha > 0
+                  ? Math.min(
+                      100,
+                      (c.approvedAllocatedPoisha * 100) / c.expectedPoisha
+                    )
+                  : 0;
+              const meta = memberMeta[c.memberId];
+              const displayUsername = meta?.username
+                ? `@${meta.username}`
+                : c.email.endsWith("@member.barakat.local")
+                  ? `@${c.email.replace("@member.barakat.local", "")}`
+                  : c.email;
+
+              return (
+                <div
+                  key={c.id}
+                  className="relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_10px_28px_-16px_rgba(46,42,133,0.18)] dark:border-[#1F2937] dark:bg-[#151A25] dark:shadow-[0_10px_28px_-16px_rgba(0,0,0,0.7)]"
+                >
+                  <span
+                    className={`absolute inset-y-0 left-0 w-1 ${
+                      STATUS_ACCENT_BAR[c.derivedStatus]
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedId(isExpanded ? null : c.id)
+                    }
+                    className="w-full p-3.5 pl-4 text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <MemberAvatar name={c.fullName} seed={c.memberId} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-[14px] font-bold text-slate-900 dark:text-white">
                             {c.fullName}
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">
-                            {c.email.endsWith("@member.barakat.local")
-                              ? isBn
-                                ? "ইউজারনেম লগইন"
-                                : "Username login"
-                              : c.email}
-                          </div>
-                        </Td>
-                        <Td>
-                          {formatMonthLabel(c.periodYear, c.periodMonth, lang)}
-                        </Td>
-                        <Td className="whitespace-nowrap">
-                          {formatDhakaDate(c.dueDate, lang)}
-                        </Td>
-                        <Td className="text-right tabular-nums">
-                          {formatBdt(c.expectedPoisha, { locale: lang })}
-                        </Td>
-                        <Td className="text-right font-medium text-emerald-800 tabular-nums dark:text-emerald-400">
-                          {formatBdt(c.approvedAllocatedPoisha, { locale: lang })}
-                        </Td>
-                        <Td className="text-right text-slate-600 tabular-nums dark:text-slate-400">
-                          {formatBdt(c.remainingPoisha, { locale: lang })}
-                        </Td>
-                        <Td>
-                          <Badge tone={STATUS_BADGE[c.derivedStatus]}>
+                            {isSelf ? (
+                              <span className="ml-1.5 text-[11px] font-semibold text-[#2E2A85] dark:text-[#A5B4FC]">
+                                ({isBn ? "আপনি" : "you"})
+                              </span>
+                            ) : null}
+                          </p>
+                          <Badge tone={statusToBadgeTone(c.derivedStatus)}>
                             {translateContributionStatus(c.derivedStatus, lang)}
                           </Badge>
-                        </Td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </TableContainer>
-              </div>
+                        </div>
+
+                        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[12px] tabular-nums">
+                          <span className="text-slate-500 dark:text-slate-400">
+                            {allMonthsForMine ? (
+                              <span className="mr-1.5 font-semibold text-slate-700 dark:text-slate-200">
+                                {formatMonthLabel(c.periodYear, c.periodMonth, lang)} ·
+                              </span>
+                            ) : null}
+                            {isBn ? "জমা" : "Paid"}:{" "}
+                            <b className="text-emerald-500">
+                              {formatBdt(c.approvedAllocatedPoisha, { locale: lang })}
+                            </b>{" "}
+                            / {isBn ? "নির্ধারিত" : "Due"}:{" "}
+                            <b className="text-slate-600 dark:text-slate-300">
+                              {formatBdt(c.expectedPoisha, { locale: lang })}
+                            </b>
+                          </span>
+                          <span
+                            className={`font-semibold ${
+                              c.remainingPoisha > 0
+                                ? "text-amber-500"
+                                : "text-emerald-500"
+                            }`}
+                          >
+                            {isBn ? "বাকি" : "Left"}:{" "}
+                            {formatBdt(c.remainingPoisha, { locale: lang })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <ProgressBar percent={pct} className="h-1.5" />
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+                          isExpanded ? "rotate-180" : ""
+                        }`}
+                      />
+                    </div>
+                  </button>
+
+                  {isExpanded ? (
+                    <div className="mx-3.5 mb-3.5 ml-4 rounded-xl bg-slate-100/90 p-3 dark:bg-[#1B2130]">
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 text-[12px]">
+                        {[
+                          [
+                            isBn ? "মাস" : "Month",
+                            formatMonthLabel(c.periodYear, c.periodMonth, lang),
+                          ],
+                          [
+                            isBn ? "মাস-শেষ সময়সীমা" : "Month-end deadline",
+                            formatDhakaDate(c.dueDate, lang),
+                          ],
+                          [isBn ? "ইউজারনেম" : "Username", displayUsername],
+                          [
+                            isBn ? "ফোন" : "Phone",
+                            meta?.phone
+                              ? formatLocalizedNumber(meta.phone, lang)
+                              : "—",
+                          ],
+                          [
+                            isBn ? "শেষ জমা" : "Last deposit",
+                            meta?.lastDepositDate
+                              ? formatDhakaDate(meta.lastDepositDate, lang)
+                              : "—",
+                          ],
+                          [
+                            isBn ? "পরিশোধের হার" : "Paid share",
+                            `${formatLocalizedNumber(Math.round(pct), lang)}%`,
+                          ],
+                        ].map(([label, val]) => (
+                          <div key={label}>
+                            <p className="text-slate-500 dark:text-slate-400">
+                              {label}
+                            </p>
+                            <p className="truncate font-semibold text-slate-900 tabular-nums dark:text-white">
+                              {val}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="mt-3 flex gap-2">
+                        {isSelf && c.remainingPoisha > 0 ? (
+                          <Link
+                            href="/submit-deposit"
+                            className="flex h-9 flex-1 items-center justify-center rounded-full bg-[#2E2A85] text-[12.5px] font-bold text-white transition hover:bg-[#25217A] dark:bg-[#4F46E5] dark:hover:bg-[#5B53F0]"
+                          >
+                            {isBn ? "এখনই জমা দিন" : "Deposit now"}
+                          </Link>
+                        ) : null}
+                        <Link
+                          href="/transactions"
+                          className="flex h-9 flex-1 items-center justify-center rounded-full bg-white text-[12.5px] font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50 dark:bg-[#0F131C] dark:text-slate-200 dark:ring-[#2A3344]"
+                        >
+                          {isBn ? "জমার খতিয়ান দেখুন" : "View ledger"}
+                        </Link>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          {paged.totalCount > pageSize ? (
+            <Card className="overflow-hidden">
               <PaginationControls
                 page={paged.page}
                 pageSize={pageSize}
                 totalCount={paged.totalCount}
                 onPageChange={setPage}
               />
-            </>
-          )}
-        </CardContent>
-      </Card>
+            </Card>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

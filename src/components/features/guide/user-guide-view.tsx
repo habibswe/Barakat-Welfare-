@@ -386,12 +386,12 @@ export function UserGuideView() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F8F9FE] dark:bg-slate-950">
+    <div className="min-h-screen overflow-x-clip bg-[#F8F9FC] dark:bg-[#0B0E14]">
       {/* Desktop Landing-Style Navbar */}
       <PublicNavbar activePath="/user-guide" className="hidden md:block" />
 
-      {/* Mobile iBank Royal Indigo Top Header (unchanged on mobile) */}
-      <header className="relative bg-[#332A92] px-4 pt-4 pb-12 text-white sm:px-6 md:hidden dark:bg-indigo-950">
+      {/* Mobile Royal Indigo Top Header */}
+      <header className="relative bg-[#2E2A85] px-4 pt-4 pb-12 text-white sm:px-6 md:hidden dark:bg-gradient-to-b dark:from-[#1A1747] dark:to-[#131137]">
         <div className="mx-auto max-w-5xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
@@ -431,14 +431,14 @@ export function UserGuideView() {
       </header>
 
       {/* Curved Sheet Content (mobile) / Clean Container (desktop) */}
-      <main className="relative z-10 -mt-6 rounded-t-[28px] bg-[#F8F9FE] px-4 pt-6 pb-14 sm:px-6 md:mt-0 md:rounded-none md:pt-8 lg:px-8 dark:bg-slate-950">
+      <main className="relative z-10 -mt-6 rounded-t-[28px] bg-[#F8F9FC] px-4 pt-6 pb-14 sm:px-6 md:mt-0 md:rounded-none md:pt-8 lg:px-8 dark:bg-[#0B0E14]">
         <div className="mx-auto max-w-5xl space-y-6">
           <div className="hidden md:block">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#332A92]/15 bg-[#F2F1F9] px-3 py-1 text-xs font-semibold text-[#332A92] dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EEEDFB] px-3 py-1 text-xs font-semibold text-[#2E2A85] ring-1 ring-[#2E2A85]/10 dark:bg-[#4F46E5]/15 dark:text-[#A5B4FC] dark:ring-[#4F46E5]/30">
               <BookOpen className="h-3.5 w-3.5" />
               <span>{isBn ? "ব্যবহারবিধি ও ইউজার ম্যানুয়াল" : "Interactive User Manual"}</span>
             </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               {isBn
                 ? "বারাকাত ওয়েলফেয়ার সোসাইটি গাইড"
                 : "Barakat Welfare Society Guide"}
@@ -446,7 +446,7 @@ export function UserGuideView() {
           </div>
           {/* Role Switcher & View Toggle */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-[#F2F1F9] p-1 sm:inline-flex sm:w-auto sm:rounded-full dark:bg-slate-900">
+            <div className="grid w-full grid-cols-3 gap-1 rounded-full bg-slate-100 p-1 sm:inline-flex sm:w-auto dark:border dark:border-[#1F2937] dark:bg-[#0F131C]">
               {(["member", "admin", "superadmin"] as const).map((key) => {
                 const info = GUIDES[key];
                 const Icon = info.icon;
@@ -456,10 +456,10 @@ export function UserGuideView() {
                     key={key}
                     type="button"
                     onClick={() => handleRoleChange(key)}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-semibold transition-all sm:rounded-full sm:px-3.5 sm:text-xs ${
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-2 py-2 text-[11.5px] font-semibold transition-all sm:px-4 sm:text-[12.5px] ${
                       isActive
-                        ? "bg-[#332A92] text-white shadow-xs dark:bg-indigo-600"
-                        : "text-slate-600 hover:text-[#332A92] dark:text-slate-300 dark:hover:text-white"
+                        ? "bg-[#2E2A85] text-white shadow-sm dark:bg-[#4F46E5] dark:shadow-[0_0_18px_-4px_rgba(79,70,229,0.8)]"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -496,20 +496,20 @@ export function UserGuideView() {
                 <Card key={step.badge}>
                   <CardContent className="space-y-4 p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Badge tone="info">{step.badge}</Badge>
-                      <span className="max-w-full break-all rounded-full bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      <Badge tone="brand">{step.badge}</Badge>
+                      <span className="max-w-full break-all rounded-full bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-600 dark:bg-[#0F131C] dark:text-slate-300">
                         {step.route}
                       </span>
                     </div>
                     <div>
-                      <h2 className="text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+                      <h2 className="text-base font-bold text-slate-900 sm:text-lg dark:text-white">
                         {idx + 1}. {isBn ? step.titleBn : step.titleEn}
                       </h2>
                     </div>
                     <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
                       {(isBn ? step.pointsBn : step.pointsEn).map((pt) => (
                         <li key={pt} className="flex items-start gap-2.5">
-                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#332A92] dark:text-indigo-400" />
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2E2A85] dark:text-[#A5B4FC]" />
                           <span>{pt}</span>
                         </li>
                       ))}
@@ -517,10 +517,10 @@ export function UserGuideView() {
                     <div
                       className={`rounded-2xl border p-3.5 text-xs leading-relaxed ${
                         step.calloutTone === "danger"
-                          ? "border-[#FF4267]/20 bg-[#FFF0F3] text-[#FF4267] dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200"
+                          ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
                           : step.calloutTone === "warning"
-                          ? "border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200"
-                          : "border-[#332A92]/15 bg-[#F2F1F9] text-[#332A92] dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-200"
+                          ? "border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                          : "border-[#2E2A85]/15 bg-[#F1F0FB] text-[#2E2A85] dark:border-[#4F46E5]/30 dark:bg-[#4F46E5]/10 dark:text-[#C7D2FE]"
                       }`}
                     >
                       {isBn ? step.calloutBn : step.calloutEn}
@@ -551,15 +551,15 @@ export function UserGuideView() {
                             onClick={() => setStepIndex(idx)}
                             className={`flex shrink-0 items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-all lg:w-full ${
                               isCurrent
-                                ? "bg-[#332A92] text-white shadow-sm dark:bg-indigo-600"
-                                : "bg-transparent text-slate-700 hover:bg-[#F2F1F9] dark:text-slate-300 dark:hover:bg-slate-800"
+                                ? "bg-[#2E2A85] text-white shadow-sm dark:bg-[#4F46E5]"
+                                : "bg-transparent text-slate-700 hover:bg-[#F1F0FB] dark:text-slate-300 dark:hover:bg-[#1B2130]"
                             }`}
                           >
                             <span
                               className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                                 isCurrent
                                   ? "bg-white/20 text-white"
-                                  : "bg-[#F2F1F9] text-[#332A92] dark:bg-slate-800 dark:text-indigo-300"
+                                  : "bg-[#EEEDFB] text-[#2E2A85] dark:bg-[#1B2130] dark:text-[#A5B4FC]"
                               }`}
                             >
                               {idx + 1}
@@ -584,27 +584,27 @@ export function UserGuideView() {
                     {/* Progress bar */}
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[#332A92] dark:text-indigo-300">
+                        <span className="font-bold text-[#2E2A85] dark:text-[#A5B4FC]">
                           {isBn ? activeGuide.labelBn : activeGuide.labelEn} ·{" "}
                           {isBn
                             ? `ধাপ ${stepIndex + 1}/${steps.length}`
                             : `Step ${stepIndex + 1} of ${steps.length}`}
                         </span>
-                        <span className="max-w-full break-all font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="max-w-full break-all rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-[#0F131C] dark:text-slate-300">
                           {activeStep.route}
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#F2F1F9] dark:bg-slate-800">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#1F2937]">
                         <div
-                          className="h-full rounded-full bg-[#332A92] transition-all duration-300 dark:bg-indigo-500"
+                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
                           style={{ width: `${progressPercent}%` }}
                         />
                       </div>
                     </div>
 
                     <div>
-                      <Badge tone="info">{activeStep.badge}</Badge>
-                      <h2 className="mt-2.5 text-lg font-bold text-slate-900 sm:text-xl dark:text-slate-100">
+                      <Badge tone="brand">{activeStep.badge}</Badge>
+                      <h2 className="mt-2.5 text-lg font-bold text-slate-900 sm:text-xl dark:text-white">
                         {isBn ? activeStep.titleBn : activeStep.titleEn}
                       </h2>
                     </div>
@@ -613,7 +613,7 @@ export function UserGuideView() {
                       {(isBn ? activeStep.pointsBn : activeStep.pointsEn).map(
                         (pt) => (
                           <li key={pt} className="flex items-start gap-2.5">
-                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#332A92] dark:text-indigo-400" />
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2E2A85] dark:text-[#A5B4FC]" />
                             <span>{pt}</span>
                           </li>
                         )
@@ -623,17 +623,17 @@ export function UserGuideView() {
                     <div
                       className={`rounded-2xl border p-4 text-xs leading-relaxed sm:text-sm ${
                         activeStep.calloutTone === "danger"
-                          ? "border-[#FF4267]/20 bg-[#FFF0F3] text-[#FF4267] dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200"
+                          ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
                           : activeStep.calloutTone === "warning"
-                          ? "border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200"
-                          : "border-[#332A92]/15 bg-[#F2F1F9] text-[#332A92] dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-200"
+                          ? "border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                          : "border-[#2E2A85]/15 bg-[#F1F0FB] text-[#2E2A85] dark:border-[#4F46E5]/30 dark:bg-[#4F46E5]/10 dark:text-[#C7D2FE]"
                       }`}
                     >
                       {isBn ? activeStep.calloutBn : activeStep.calloutEn}
                     </div>
 
                     {/* Step Navigation */}
-                    <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-[#1F2937]">
                       <Button
                         type="button"
                         variant="secondary"
@@ -662,7 +662,7 @@ export function UserGuideView() {
                       ) : (
                         <Link
                           href="/login"
-                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#332A92] px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-[#241D6E]"
+                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#2E2A85] px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-[#25217A] dark:bg-[#4F46E5] dark:hover:bg-[#5B53F0]"
                         >
                           <span>{isBn ? "পোর্টালে লগইন করুন" : "Go to Login"}</span>
                           <ArrowRight className="h-3.5 w-3.5" />

@@ -2,7 +2,19 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Mail, Pencil, RefreshCw, Shield, UserCheck, UserPlus, UserX } from "lucide-react";
+import {
+  Award,
+  KeyRound,
+  Mail,
+  Pencil,
+  Phone,
+  RefreshCw,
+  Search,
+  Shield,
+  UserCheck,
+  UserPlus,
+  UserX,
+} from "lucide-react";
 import {
   createDirectMemberAction,
   inviteMemberAction,
@@ -21,6 +33,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { MonthPicker } from "@/components/ui/date-picker";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FieldWrapper, Input, PasswordInput, Select } from "@/components/ui/input";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { RowActionsMenu, type RowActionItem } from "@/components/ui/row-actions-menu";
 import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate } from "@/lib/finance/dates";
@@ -81,13 +94,6 @@ export function MembersManager({
   const { lang } = usePreferences();
   const isBn = lang === "bn";
 
-  const formatDisplayEmail = (email: string) =>
-    email.endsWith("@member.barakat.local")
-      ? isBn
-        ? "ইমেইল নেই (ইউজারনেম লগইন)"
-        : "No email (username login)"
-      : email;
-
   const [onboardingTab, setOnboardingTab] = React.useState<"direct" | "invite">(
     "direct"
   );
@@ -144,6 +150,53 @@ export function MembersManager({
   const [editAddress, setEditAddress] = React.useState("");
   const [resendingId, setResendingId] = React.useState<string | null>(null);
   const [processingAction, setProcessingAction] = React.useState(false);
+
+  // Directory search & filter state
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [filterTab, setFilterTab] = React.useState<
+    "ALL" | "ACTIVE" | "INACTIVE" | "ADMIN"
+  >("ALL");
+  const [committeeTarget, setCommitteeTarget] =
+    React.useState<MemberListItem | null>(null);
+  const [committeeRoleDraft, setCommitteeRoleDraft] =
+    React.useState<CommitteeRole>("MEMBER");
+
+  const filteredMembers = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return members.filter((m) => {
+      if (filterTab === "ACTIVE" && m.status !== "ACTIVE") return false;
+      if (filterTab === "INACTIVE" && m.status === "ACTIVE") return false;
+      if (
+        filterTab === "ADMIN" &&
+        m.role !== "ADMIN" &&
+        m.role !== "SUPER_ADMIN"
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = [
+        m.fullName,
+        m.username ?? "",
+        m.phone ?? "",
+        m.email.endsWith("@member.barakat.local") ? "" : m.email,
+        formatCommitteeRoleLabel(m.committeeRole, lang),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [members, searchQuery, filterTab, lang]);
+
+  const activeCount = React.useMemo(
+    () => members.filter((m) => m.status === "ACTIVE").length,
+    [members]
+  );
+  const adminCount = React.useMemo(
+    () =>
+      members.filter((m) => m.role === "ADMIN" || m.role === "SUPER_ADMIN")
+        .length,
+    [members]
+  );
 
   async function handleDirectCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -352,6 +405,16 @@ export function MembersManager({
         icon: <Pencil className="h-3.5 w-3.5" />,
         onSelect: () => openEditModal(m),
       },
+      {
+        key: "committee",
+        label: isBn ? "কমিটির পদবী" : "Committee Position",
+        icon: <Award className="h-3.5 w-3.5" />,
+        onSelect: () => {
+          setActionAlert(null);
+          setCommitteeRoleDraft(m.committeeRole);
+          setCommitteeTarget(m);
+        },
+      },
     ];
 
     if (m.role === "SUPER_ADMIN") {
@@ -437,7 +500,7 @@ export function MembersManager({
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <UserPlus className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                <UserPlus className="h-4 w-4 text-[#2E2A85] dark:text-[#4F46E5]" />
                 {isBn
                   ? "নতুন সদস্য বা অ্যাডমিন যোগ করুন"
                   : "Add Society Member or Administrator"}
@@ -448,13 +511,13 @@ export function MembersManager({
                   : "Create an active account immediately with username & password, or send an email invitation link."}
               </CardDescription>
             </div>
-            <div className="flex rounded-full bg-[#F2F1F9] p-1 dark:bg-slate-800">
+            <div className="flex rounded-full bg-[#F1F0FB] p-1 dark:bg-[#0F131C]">
               <button
                 type="button"
                 onClick={() => setOnboardingTab("direct")}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   onboardingTab === "direct"
-                    ? "bg-[#332A92] text-white shadow-xs dark:bg-indigo-600"
+                    ? "bg-[#2E2A85] text-white shadow-xs dark:bg-[#4F46E5]"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                 }`}
               >
@@ -465,7 +528,7 @@ export function MembersManager({
                 onClick={() => setOnboardingTab("invite")}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   onboardingTab === "invite"
-                    ? "bg-[#332A92] text-white shadow-xs dark:bg-indigo-600"
+                    ? "bg-[#2E2A85] text-white shadow-xs dark:bg-[#4F46E5]"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                 }`}
               >
@@ -700,15 +763,72 @@ export function MembersManager({
       ) : null}
 
       <Card>
-        <CardHeader>
-          <CardTitle>
-            {isBn ? "সদস্য তালিকা ও অবস্থা" : "Directory & Membership Status"}
-          </CardTitle>
-          <CardDescription>
-            {isBn
-              ? `মোট ${formatLocalizedNumber(members.length, lang)} জন নিবন্ধিত সদস্য।`
-              : `${members.length} registered members in Barakat Welfare Society.`}
-          </CardDescription>
+        <CardHeader className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>
+                {isBn ? "সদস্য তালিকা ও অবস্থা" : "Directory & Membership Status"}
+              </CardTitle>
+              <CardDescription>
+                {isBn
+                  ? `মোট ${formatLocalizedNumber(members.length, lang)} জন নিবন্ধিত সদস্য।`
+                  : `${members.length} registered members in Barakat Welfare Society.`}
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                {isBn
+                  ? `সক্রিয় ${formatLocalizedNumber(activeCount, lang)}`
+                  : `${activeCount} Active`}
+              </span>
+              <span className="rounded-full bg-[#F1F0FB] px-3 py-1 font-semibold text-[#2E2A85] dark:bg-[#4F46E5]/15 dark:text-[#C7D2FE]">
+                {isBn
+                  ? `অ্যাডমিন ${formatLocalizedNumber(adminCount, lang)}`
+                  : `${adminCount} Admins`}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-xs">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={
+                  isBn
+                    ? "নাম, ইউজারনেম বা ফোন খুঁজুন..."
+                    : "Search name, username, phone..."
+                }
+                className="h-10 w-full rounded-full border border-slate-200/80 bg-[#F8F9FC] pr-4 pl-10 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-[#2E2A85] focus:bg-white focus:outline-none sm:text-sm dark:border-[#1F2937] dark:bg-[#0F131C] dark:text-slate-100 dark:focus:border-[#4F46E5]"
+              />
+            </div>
+
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+              {(
+                [
+                  { id: "ALL", bn: "সবাই", en: "All" },
+                  { id: "ACTIVE", bn: "সক্রিয়", en: "Active" },
+                  { id: "ADMIN", bn: "অ্যাডমিন", en: "Admins" },
+                  { id: "INACTIVE", bn: "স্থগিত/আমন্ত্রিত", en: "Inactive" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilterTab(tab.id)}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    filterTab === tab.id
+                      ? "bg-[#2E2A85] text-white shadow-2xs dark:bg-[#4F46E5]"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/70 dark:bg-[#0F131C] dark:text-slate-400 dark:hover:text-slate-200"
+                  }`}
+                >
+                  {isBn ? tab.bn : tab.en}
+                </button>
+              ))}
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           {actionAlert ? (
@@ -717,103 +837,100 @@ export function MembersManager({
             </div>
           ) : null}
 
+          {filteredMembers.length === 0 ? (
+            <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              {isBn
+                ? "খুঁজে পাওয়া কোনো সদস্য নেই।"
+                : "No matching members found."}
+            </div>
+          ) : null}
+
           {/* Mobile Card Layout */}
-          <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
-            {members.map((m) => (
+          <div className="divide-y divide-slate-200/70 sm:hidden dark:divide-[#1F2937]">
+            {filteredMembers.map((m) => (
               <div key={m.id} className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <MemberAvatar
+                      name={m.fullName}
+                      seed={m.userId}
+                      sizeClass="h-10 w-10 text-xs"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-900 dark:text-slate-100">
+                        {m.fullName}
+                        {m.userId === currentUserId ? (
+                          <span className="ml-1.5 text-xs font-normal text-slate-400">
+                            {isBn ? "(আপনি)" : "(You)"}
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                        {m.username ? (
+                          <span className="font-semibold text-[#2E2A85] dark:text-indigo-400">
+                            @{m.username}
+                          </span>
+                        ) : null}
+                        {!m.email.endsWith("@member.barakat.local") ? (
+                          <span>
+                            {m.username ? ` · ${m.email}` : m.email}
+                          </span>
+                        ) : null}
+                      </p>
+                    </div>
+                  </div>
+                  {renderMemberActions(m) ? (
+                    <div className="shrink-0">{renderMemberActions(m)}</div>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge tone={roleBadgeTone(m.role)}>
+                    {translateRoleLabel(m.role, lang)}
+                  </Badge>
+                  {m.committeeRole !== "MEMBER" ? (
+                    <Badge tone="brand">
+                      {formatCommitteeRoleLabel(m.committeeRole, lang)}
+                    </Badge>
+                  ) : null}
+                  <Badge tone={statusBadgeTone(m.status)}>
+                    {translateMemberStatus(m.status, lang)}
+                  </Badge>
+                  {m.overdueMonthsCount >= 6 ? (
+                    <Badge tone="danger">
+                      {isBn
+                        ? `${formatLocalizedNumber(m.overdueMonthsCount, lang)} মাস বকেয়া`
+                        : `${m.overdueMonthsCount}m Due (Review)`}
+                    </Badge>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F8F9FC] px-3 py-2.5 text-xs dark:bg-[#0F131C]">
                   <div className="min-w-0">
-                    <p className="font-medium text-slate-900 dark:text-slate-100">
-                      {m.fullName}
-                      {m.userId === currentUserId ? (
-                        <span className="ml-1.5 text-xs text-slate-400">
-                          {isBn ? "(আপনি)" : "(You)"}
-                        </span>
-                      ) : null}
+                    <p className="text-[11px] text-slate-400">
+                      {isBn ? "ফোন" : "Phone"}
                     </p>
-                    {m.username ? (
-                      <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        @{m.username}
-                      </p>
-                    ) : null}
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                      {formatDisplayEmail(m.email)}
+                    {m.phone ? (
+                      <a
+                        href={`tel:${m.phone}`}
+                        className="mt-0.5 inline-flex items-center gap-1 font-medium text-slate-800 hover:text-[#2E2A85] dark:text-slate-200"
+                      >
+                        <Phone className="h-3 w-3 shrink-0 text-slate-400" />
+                        <span className="truncate">{m.phone}</span>
+                      </a>
+                    ) : (
+                      <p className="mt-0.5 text-slate-400">—</p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] text-slate-400">
+                      {isBn ? "যাচাইকৃত মূল জমা" : "Verified Principal"}
                     </p>
-                    {m.address ? (
-                      <p className="truncate text-[11px] text-slate-400">
-                        {m.address}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <Badge tone={roleBadgeTone(m.role)}>
-                      {translateRoleLabel(m.role, lang)}
-                    </Badge>
-                    {m.committeeRole !== "MEMBER" ? (
-                      <Badge tone="info">
-                        {formatCommitteeRoleLabel(m.committeeRole, lang)}
-                      </Badge>
-                    ) : null}
-                    <Badge tone={statusBadgeTone(m.status)}>
-                      {translateMemberStatus(m.status, lang)}
-                    </Badge>
-                    {m.overdueMonthsCount >= 6 ? (
-                      <Badge tone="danger">
-                        {isBn
-                          ? `${formatLocalizedNumber(m.overdueMonthsCount, lang)} মাস বকেয়া`
-                          : `${m.overdueMonthsCount}m Due (Review)`}
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-400">
-                  <div>
-                    <span className="text-slate-400">
-                      {isBn ? "ফোন:" : "Phone:"}
-                    </span>{" "}
-                    {m.phone || "—"}
-                  </div>
-                  <div>
-                    <span className="text-slate-400">
-                      {isBn ? "মূল জমা:" : "Principal:"}
-                    </span>{" "}
-                    <span className="font-medium text-slate-800 tabular-nums dark:text-slate-200">
+                    <p className="mt-0.5 font-bold text-[#2E2A85] tabular-nums dark:text-indigo-300">
                       {formatBdt(m.principalDepositedPoisha, { locale: lang })}
-                    </span>
+                    </p>
                   </div>
                 </div>
-
-                {isSuperAdmin ? (
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {isBn ? "কমিটির পদবী" : "Committee Position"}
-                    </label>
-                    <Select
-                      aria-label={`Committee position for ${m.fullName}`}
-                      value={m.committeeRole}
-                      onChange={(e) =>
-                        handleCommitteeRoleChange(
-                          m.id,
-                          e.target.value as CommitteeRole
-                        )
-                      }
-                      className="h-8 text-xs"
-                    >
-                      {COMMITTEE_ROLE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {isBn ? opt.bn : opt.en}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                ) : null}
-
-                {renderMemberActions(m) ? (
-                  <div className="flex justify-end pt-1">
-                    {renderMemberActions(m)}
-                  </div>
-                ) : null}
               </div>
             ))}
           </div>
@@ -834,58 +951,53 @@ export function MembersManager({
                   ) : null}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
-                {members.map((m) => (
-                  <tr key={m.id}>
+              <tbody className="divide-y divide-slate-100 bg-white dark:divide-[#1F2937] dark:bg-[#151A25]">
+                {filteredMembers.map((m) => (
+                  <tr
+                    key={m.id}
+                    className="transition-colors hover:bg-slate-50/70 dark:hover:bg-[#1B2130]/50"
+                  >
                     <Td>
-                      <div className="font-medium text-slate-900 dark:text-slate-100">
-                        {m.fullName}
-                        {m.userId === currentUserId ? (
-                          <span className="ml-1.5 text-xs text-slate-400">
-                            {isBn ? "(আপনি)" : "(You)"}
-                          </span>
-                        ) : null}
-                      </div>
-                      {m.username ? (
-                        <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                          @{m.username}
+                      <div className="flex items-center gap-3">
+                        <MemberAvatar
+                          name={m.fullName}
+                          seed={m.userId}
+                          sizeClass="h-9 w-9 text-xs"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100">
+                            {m.fullName}
+                            {m.userId === currentUserId ? (
+                              <span className="ml-1.5 text-xs font-normal text-slate-400">
+                                {isBn ? "(আপনি)" : "(You)"}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                            {m.username ? (
+                              <span className="font-medium text-[#2E2A85] dark:text-indigo-400">
+                                @{m.username}
+                              </span>
+                            ) : null}
+                            {!m.email.endsWith("@member.barakat.local") ? (
+                              <span className="truncate">
+                                {m.username ? `· ${m.email}` : m.email}
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
-                      ) : null}
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {formatDisplayEmail(m.email)}
                       </div>
-                      {m.address ? (
-                        <div className="text-[11px] text-slate-400">
-                          {m.address}
-                        </div>
-                      ) : null}
                     </Td>
-                    <Td>{m.phone || "—"}</Td>
+                    <Td className="whitespace-nowrap text-slate-700 dark:text-slate-300">
+                      {m.phone || "—"}
+                    </Td>
                     <Td>
-                      <div className="flex items-center gap-2 whitespace-nowrap">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Badge tone={roleBadgeTone(m.role)}>
                           {translateRoleLabel(m.role, lang)}
                         </Badge>
-                        {isSuperAdmin ? (
-                          <Select
-                            aria-label={`Committee position for ${m.fullName}`}
-                            value={m.committeeRole}
-                            onChange={(e) =>
-                              handleCommitteeRoleChange(
-                                m.id,
-                                e.target.value as CommitteeRole
-                              )
-                            }
-                            className="h-8 w-40 text-xs"
-                          >
-                            {COMMITTEE_ROLE_OPTIONS.map((opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {isBn ? opt.bn : opt.en}
-                              </option>
-                            ))}
-                          </Select>
-                        ) : m.committeeRole !== "MEMBER" ? (
-                          <Badge tone="info">
+                        {m.committeeRole !== "MEMBER" ? (
+                          <Badge tone="brand">
                             {formatCommitteeRoleLabel(m.committeeRole, lang)}
                           </Badge>
                         ) : null}
@@ -905,10 +1017,12 @@ export function MembersManager({
                         ) : null}
                       </div>
                     </Td>
-                    <Td className="font-medium text-slate-900 tabular-nums dark:text-slate-100">
+                    <Td className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                       {formatBdt(m.principalDepositedPoisha, { locale: lang })}
                     </Td>
-                    <Td>{formatDhakaDate(m.joinedMonth, lang)}</Td>
+                    <Td className="whitespace-nowrap text-slate-600 dark:text-slate-400">
+                      {formatDhakaDate(m.joinedMonth, lang)}
+                    </Td>
                     {isSuperAdmin ? (
                       <Td className="text-right">
                         {renderMemberActions(m)}
@@ -995,11 +1109,11 @@ export function MembersManager({
 
       {resetTarget ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 dark:bg-slate-950/70"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-[#1F2937] dark:bg-[#151A25]">
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {isBn
                 ? `পাসওয়ার্ড রিসেট — ${resetTarget.fullName}`
@@ -1047,11 +1161,11 @@ export function MembersManager({
 
       {editTarget ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 dark:bg-slate-950/70"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-[#1F2937] dark:bg-[#151A25]">
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {isBn
                 ? `সদস্যের তথ্য এডিট — ${editTarget.fullName}`
@@ -1148,6 +1262,70 @@ export function MembersManager({
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      ) : null}
+      {committeeTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-[#1F2937] dark:bg-[#151A25]">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {isBn
+                ? `কমিটির পদবী — ${committeeTarget.fullName}`
+                : `Committee Position — ${committeeTarget.fullName}`}
+            </h3>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              {isBn
+                ? "কার্যকরী কমিটির পদবী নির্বাচন করুন।"
+                : "Select the executive committee position for this member."}
+            </p>
+            <div className="mt-4 space-y-4">
+              <FieldWrapper
+                id="modal-committee-role"
+                label={isBn ? "কমিটির পদবী" : "Committee Position"}
+              >
+                <Select
+                  id="modal-committee-role"
+                  value={committeeRoleDraft}
+                  onChange={(e) =>
+                    setCommitteeRoleDraft(e.target.value as CommitteeRole)
+                  }
+                >
+                  {COMMITTEE_ROLE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {isBn ? opt.bn : opt.en}
+                    </option>
+                  ))}
+                </Select>
+              </FieldWrapper>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={processingAction}
+                  onClick={() => setCommitteeTarget(null)}
+                >
+                  {isBn ? "বাতিল" : "Cancel"}
+                </Button>
+                <Button
+                  type="button"
+                  isLoading={processingAction}
+                  onClick={async () => {
+                    const target = committeeTarget;
+                    setCommitteeTarget(null);
+                    await handleCommitteeRoleChange(
+                      target.id,
+                      committeeRoleDraft
+                    );
+                  }}
+                >
+                  {isBn ? "সেভ করুন" : "Save"}
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       ) : null}

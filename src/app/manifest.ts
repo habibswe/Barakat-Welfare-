@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Financial record-keeping and monthly savings management for Barakat Welfare Society.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f8fafc",
-    theme_color: "#047857",
+    background_color: "#F8F9FC",
+    theme_color: "#2E2A85",
     orientation: "portrait",
     icons: [
       {

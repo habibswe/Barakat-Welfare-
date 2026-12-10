@@ -23,7 +23,7 @@ export default async function AdminBackupPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+        <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
           {isBn ? "ব্যাকআপ ও রিস্টোর" : "Backup & Restore"}
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

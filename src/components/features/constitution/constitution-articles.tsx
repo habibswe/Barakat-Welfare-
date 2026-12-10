@@ -252,20 +252,20 @@ export function ConstitutionArticlesGrid({
         return (
           <section
             key={article.numberEn}
-            className={`break-inside-avoid rounded-xl border border-slate-200 bg-slate-50/40 p-4 dark:border-slate-800 dark:bg-slate-800/40 ${
-              forPrint ? "print:border-slate-200 print:bg-slate-50/40" : ""
+            className={`break-inside-avoid rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_10px_28px_-16px_rgba(46,42,133,0.14)] dark:border-[#1F2937] dark:bg-[#151A25] ${
+              forPrint ? "print:border-slate-200 print:bg-slate-50/40 print:shadow-none" : ""
             }`}
           >
             <div
-              className={`flex items-center gap-2.5 border-b border-slate-200 pb-2.5 dark:border-slate-700 ${
+              className={`flex items-center gap-2.5 border-b border-slate-100 pb-2.5 dark:border-[#1F2937] ${
                 forPrint ? "print:border-slate-200" : ""
               }`}
             >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#332A92] text-xs font-bold text-white dark:bg-indigo-600">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#2E2A85] text-xs font-bold text-white dark:bg-[#4F46E5]">
                 {num}
               </span>
               <h3
-                className={`text-sm font-semibold text-slate-900 dark:text-slate-100 ${
+                className={`text-[14.5px] font-bold text-slate-900 dark:text-white ${
                   forPrint ? "print:text-slate-900" : ""
                 }`}
               >
@@ -273,18 +273,18 @@ export function ConstitutionArticlesGrid({
               </h3>
             </div>
             <ul
-              className={`mt-3 space-y-2 text-sm leading-relaxed text-slate-700 dark:text-slate-300 ${
+              className={`mt-3 space-y-2 text-[13.5px] leading-relaxed text-slate-600 dark:text-slate-300 ${
                 forPrint ? "print:text-slate-700" : ""
               }`}
             >
               {items.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-2">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#332A92] dark:bg-indigo-400" />
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2E2A85] dark:bg-[#A5B4FC]" />
                   <span>
                     {item.text}
                     {item.badge ? (
                       <span
-                        className={`ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300 ${
+                        className={`ml-2 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30 ${
                           forPrint ? "print:bg-amber-100 print:text-amber-800" : ""
                         }`}
                       >

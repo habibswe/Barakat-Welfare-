@@ -39,40 +39,40 @@ export function PaginationControls({
   const nextLabel = lang === "bn" ? "পরের" : "Next";
 
   const buttonClass =
-    "inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700";
+    "inline-flex min-h-9 items-center gap-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#2E2A85]/40 hover:bg-[#F1F0FB] hover:text-[#2E2A85] dark:border-[#1F2937] dark:bg-[#0F131C] dark:text-slate-200 dark:hover:bg-[#1B2130]";
   const disabledClass =
-    "inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-400 cursor-not-allowed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-600";
+    "inline-flex min-h-9 items-center gap-1 rounded-full border border-slate-200/60 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-400 cursor-not-allowed dark:border-[#1F2937] dark:bg-[#121722] dark:text-slate-600";
 
   return (
-    <div className="flex flex-col gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900/60">
-      <p className="text-xs text-slate-600 tabular-nums dark:text-slate-400">
+    <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#1F2937] dark:bg-[#0F131C]/60">
+      <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
         {lang === "bn" ? (
           <>
             মোট{" "}
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
+            <span className="font-bold text-slate-900 dark:text-white">
               {formatLocalizedNumber(totalCount, lang)}
             </span>
             টির মধ্যে{" "}
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
+            <span className="font-bold text-slate-900 dark:text-white">
               {formatLocalizedNumber(startItem, lang)}
             </span>
             –
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
+            <span className="font-bold text-slate-900 dark:text-white">
               {formatLocalizedNumber(endItem, lang)}
             </span>
           </>
         ) : (
           <>
             Showing{" "}
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
+            <span className="font-bold text-slate-900 dark:text-white">
               {startItem}
             </span>
             –
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
+            <span className="font-bold text-slate-900 dark:text-white">
               {endItem}
             </span>{" "}
             of{" "}
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
+            <span className="font-bold text-slate-900 dark:text-white">
               {totalCount}
             </span>
           </>
@@ -101,7 +101,7 @@ export function PaginationControls({
           </span>
         )}
 
-        <span className="px-2 text-xs font-medium text-slate-600 tabular-nums dark:text-slate-400">
+        <span className="px-2 text-xs font-semibold text-slate-600 tabular-nums dark:text-slate-400">
           {lang === "bn"
             ? `পৃষ্ঠা ${formatLocalizedNumber(safePage, lang)} / ${formatLocalizedNumber(totalPages, lang)}`
             : `Page ${safePage} of ${totalPages}`}

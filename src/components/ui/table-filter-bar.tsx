@@ -79,15 +79,15 @@ export function TableFilterBar({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-2.5 border-b border-slate-200 bg-slate-50/50 px-4 py-3 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-900/60"
+      className="flex flex-col gap-2.5 border-b border-slate-100 bg-slate-50/40 px-4 py-3.5 sm:flex-row sm:items-center dark:border-[#1F2937] dark:bg-[#0F131C]/50"
     >
       <div className="relative flex-1">
-        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <Input
           value={query}
           onChange={(e) => setDraftQuery(e.target.value)}
           placeholder={searchPlaceholder}
-          className="pl-9"
+          className="pl-10"
           aria-label={searchPlaceholder}
         />
       </div>
@@ -97,7 +97,7 @@ export function TableFilterBar({
           aria-label={selectLabel ?? "Filter"}
           value={urlSelect}
           onChange={(e) => applyFilters(query, e.target.value)}
-          className="sm:w-48"
+          className="sm:w-52"
         >
           <option value="ALL">{selectLabel ?? "All Types"}</option>
           {selectOptions.map((opt) => (
@@ -109,11 +109,11 @@ export function TableFilterBar({
       ) : null}
 
       <div className="flex gap-2">
-        <Button type="submit" size="sm" variant="secondary">
+        <Button type="submit" size="sm" variant="soft" pill>
           {lang === "bn" ? "খুঁজুন" : "Search"}
         </Button>
         {hasActiveFilters ? (
-          <Button type="button" size="sm" variant="ghost" onClick={handleClear}>
+          <Button type="button" size="sm" variant="ghost" pill onClick={handleClear}>
             <X className="h-3.5 w-3.5" />
             {lang === "bn" ? "মুছুন" : "Clear"}
           </Button>

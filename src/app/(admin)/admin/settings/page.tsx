@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { requireAdminContext } from "@/lib/auth/guards";
 import { getServerLocale } from "@/lib/i18n/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { GroupSettingsForm } from "@/components/features/members/group-settings-form";
+import { KeepaliveHealthCard } from "@/components/features/settings/keepalive-health-card";
 
 export const metadata: Metadata = {
   title: "Society Settings",
@@ -13,6 +15,9 @@ export default async function AdminSettingsPage() {
     requireAdminContext(),
     getServerLocale(),
   ]);
+  if (ctx.role !== "SUPER_ADMIN") {
+    redirect("/admin/dashboard");
+  }
   const isBn = lang === "bn";
   const supabase = await createSupabaseServerClient();
 
@@ -31,17 +36,13 @@ export default async function AdminSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+        <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
           {isBn ? "সেটিংস" : "Settings"}
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          {canEdit
-            ? isBn
-              ? "সোসাইটির আর্থিক নিয়মাবলি ও প্যারামিটার সেট করুন।"
-              : "Configure society-wide financial parameters."
-            : isBn
-            ? "সোসাইটির আর্থিক নিয়মাবলি দেখুন (পরিবর্তনের ক্ষমতা শুধু সুপার অ্যাডমিনের)।"
-            : "View society-wide financial parameters (Super Admin only for changes)."}
+          {isBn
+            ? "সোসাইটির আর্থিক নিয়মাবলি, প্যারামিটার এবং ডাটাবেস কিপ-অ্যালাইভ স্ট্যাটাস পরিচালনা করুন।"
+            : "Configure society-wide financial parameters and monitor database keepalive status."}
         </p>
       </div>
 
@@ -53,6 +54,8 @@ export default async function AdminSettingsPage() {
         timezone={group?.timezone ?? "Asia/Dhaka"}
         canEdit={canEdit}
       />
+
+      <KeepaliveHealthCard />
     </div>
   );
 }

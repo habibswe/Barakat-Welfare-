@@ -50,12 +50,14 @@ export function DatePicker({
   id,
   value,
   onChange,
+  max,
   disabled,
   className = "",
 }: {
   id?: string;
   value: string;
   onChange: (nextValue: string) => void;
+  max?: string;
   disabled?: boolean;
   className?: string;
 }) {
@@ -140,7 +142,8 @@ export function DatePicker({
   function selectToday() {
     const now = new Date();
     const iso = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-    onChange(iso);
+    const clamped = max && iso > max ? max : iso;
+    onChange(clamped);
     setOpen(false);
   }
 
@@ -161,16 +164,18 @@ export function DatePicker({
           }
           setOpen((prev) => !prev);
         }}
-        className={`flex w-full items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-sm font-medium text-slate-800 shadow-2xs transition-all hover:border-[#332A92]/40 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-indigo-500/50 ${
-          open ? "border-[#332A92] ring-2 ring-[#332A92]/15 dark:border-indigo-400" : ""
+        className={`flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-left text-[14.5px] font-medium text-slate-800 transition-all hover:border-[#2E2A85]/40 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 dark:border-[#1F2937] dark:bg-[#0F131C] dark:text-slate-100 dark:hover:border-[#4F46E5]/60 ${
+          open
+            ? "border-[#2E2A85] ring-4 ring-[#2E2A85]/10 dark:border-[#4F46E5] dark:ring-[#4F46E5]/20"
+            : ""
         } ${className}`}
       >
-        <span className="truncate">
+        <span className="truncate tabular-nums">
           {value ? formatDhakaDate(value, lang) : isBn ? "তারিখ নির্বাচন করুন" : "Select date"}
         </span>
         <Calendar
           className={`h-4 w-4 shrink-0 ${
-            open ? "text-[#332A92] dark:text-indigo-400" : "text-slate-400"
+            open ? "text-[#2E2A85] dark:text-[#A5B4FC]" : "text-slate-400"
           }`}
         />
       </button>
@@ -187,25 +192,25 @@ export function DatePicker({
                 bottom: menuRect.openUp ? window.innerHeight - menuRect.top : undefined,
                 left: menuRect.left,
               }}
-              className="z-[90] w-[290px] rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-[0_16px_40px_-8px_rgba(54,41,183,0.22)] dark:border-slate-700 dark:bg-slate-900"
+              className="z-[90] w-[290px] rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-[0_16px_40px_-8px_rgba(46,42,133,0.22)] dark:border-[#1F2937] dark:bg-[#151A25] dark:shadow-[0_16px_40px_-8px_rgba(0,0,0,0.8)]"
             >
               <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={prevMonth}
                   aria-label="Previous month"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-[#F2F1F9] hover:text-[#332A92] dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-[#F1F0FB] hover:text-[#2E2A85] dark:text-slate-300 dark:hover:bg-[#1B2130]"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <span className="text-sm font-bold text-slate-900 dark:text-white">
                   {formatMonthLabel(viewYear, viewMonth, lang)}
                 </span>
                 <button
                   type="button"
                   onClick={nextMonth}
                   aria-label="Next month"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-[#F2F1F9] hover:text-[#332A92] dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-[#F1F0FB] hover:text-[#2E2A85] dark:text-slate-300 dark:hover:bg-[#1B2130]"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -229,18 +234,21 @@ export function DatePicker({
                 {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
                   const iso = `${viewYear}-${pad2(viewMonth)}-${pad2(day)}`;
                   const isSelected = iso === value;
+                  const isDisabled = Boolean(max && iso > max);
                   return (
                     <button
                       key={day}
                       type="button"
+                      disabled={isDisabled}
                       onClick={() => {
+                        if (isDisabled) return;
                         onChange(iso);
                         setOpen(false);
                       }}
-                      className={`flex h-8 w-full items-center justify-center rounded-xl text-xs font-medium tabular-nums transition-colors ${
+                      className={`flex h-8 w-full items-center justify-center rounded-xl text-xs font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
                         isSelected
-                          ? "bg-[#332A92] font-bold text-white shadow-xs dark:bg-indigo-600"
-                          : "text-slate-700 hover:bg-[#F2F1F9] hover:text-[#332A92] dark:text-slate-200 dark:hover:bg-slate-800"
+                          ? "bg-[#2E2A85] font-bold text-white shadow-xs dark:bg-[#4F46E5]"
+                          : "text-slate-700 hover:bg-[#F1F0FB] hover:text-[#2E2A85] dark:text-slate-200 dark:hover:bg-[#1B2130]"
                       }`}
                     >
                       {formatLocalizedNumber(day, lang)}
@@ -249,18 +257,18 @@ export function DatePicker({
                 })}
               </div>
 
-              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 dark:border-slate-800">
+              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 dark:border-[#1F2937]">
                 <button
                   type="button"
                   onClick={selectToday}
-                  className="rounded-lg px-2.5 py-1 text-xs font-semibold text-[#332A92] transition-colors hover:bg-[#F2F1F9] dark:text-indigo-300 dark:hover:bg-indigo-950/60"
+                  className="rounded-lg px-2.5 py-1 text-xs font-semibold text-[#2E2A85] transition-colors hover:bg-[#F1F0FB] dark:text-[#A5B4FC] dark:hover:bg-[#4F46E5]/15"
                 >
                   {isBn ? "আজ" : "Today"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                  className="rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-[#1B2130]"
                 >
                   {isBn ? "বন্ধ" : "Close"}
                 </button>
@@ -357,20 +365,25 @@ export function MonthPicker({
           }
           setOpen((prev) => !prev);
         }}
-        className={`flex w-full items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-sm font-medium text-slate-800 shadow-2xs transition-all hover:border-[#332A92]/40 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-indigo-500/50 ${
-          open ? "border-[#332A92] ring-2 ring-[#332A92]/15 dark:border-indigo-400" : ""
+        className={`flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-left text-[13.5px] font-medium text-slate-800 transition-all hover:border-[#2E2A85]/40 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 dark:border-[#1F2937] dark:bg-[#0F131C] dark:text-slate-100 dark:hover:border-[#4F46E5]/60 ${
+          open
+            ? "border-[#2E2A85] ring-4 ring-[#2E2A85]/10 dark:border-[#4F46E5] dark:ring-[#4F46E5]/20"
+            : ""
         } ${className}`}
       >
-        <span className="truncate">
-          {value
-            ? formatMonthLabel(parsed.year, parsed.month, lang)
-            : isBn
-              ? "মাস নির্বাচন করুন"
-              : "Select month"}
+        <span className="flex items-center gap-2 truncate">
+          <Calendar className="h-3.5 w-3.5 shrink-0 text-[#2E2A85] dark:text-[#A5B4FC]" />
+          <span className="truncate">
+            {value
+              ? formatMonthLabel(parsed.year, parsed.month, lang)
+              : isBn
+                ? "মাস নির্বাচন করুন"
+                : "Select month"}
+          </span>
         </span>
-        <Calendar
-          className={`h-4 w-4 shrink-0 ${
-            open ? "text-[#332A92] dark:text-indigo-400" : "text-slate-400"
+        <ChevronRight
+          className={`h-4 w-4 shrink-0 rotate-90 text-slate-400 transition-transform ${
+            open ? "-rotate-90 text-[#2E2A85] dark:text-[#A5B4FC]" : ""
           }`}
         />
       </button>
@@ -387,25 +400,25 @@ export function MonthPicker({
                 bottom: menuRect.openUp ? window.innerHeight - menuRect.top : undefined,
                 left: menuRect.left,
               }}
-              className="z-[90] w-[272px] rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-[0_16px_40px_-8px_rgba(54,41,183,0.22)] dark:border-slate-700 dark:bg-slate-900"
+              className="z-[90] w-[272px] rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-[0_16px_40px_-8px_rgba(46,42,133,0.22)] dark:border-[#1F2937] dark:bg-[#151A25] dark:shadow-[0_16px_40px_-8px_rgba(0,0,0,0.8)]"
             >
               <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => setViewYear((y) => y - 1)}
                   aria-label="Previous year"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-[#F2F1F9] hover:text-[#332A92] dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-[#F1F0FB] hover:text-[#2E2A85] dark:text-slate-300 dark:hover:bg-[#1B2130]"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <span className="text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                <span className="text-sm font-bold text-slate-900 tabular-nums dark:text-white">
                   {formatLocalizedNumber(viewYear, lang)}
                 </span>
                 <button
                   type="button"
                   onClick={() => setViewYear((y) => y + 1)}
                   aria-label="Next year"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-[#F2F1F9] hover:text-[#332A92] dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-[#F1F0FB] hover:text-[#2E2A85] dark:text-slate-300 dark:hover:bg-[#1B2130]"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -425,8 +438,8 @@ export function MonthPicker({
                       }}
                       className={`rounded-xl px-2 py-2 text-xs font-semibold transition-colors ${
                         isSelected
-                          ? "bg-[#332A92] text-white shadow-xs dark:bg-indigo-600"
-                          : "text-slate-700 hover:bg-[#F2F1F9] hover:text-[#332A92] dark:text-slate-200 dark:hover:bg-slate-800"
+                          ? "bg-[#2E2A85] text-white shadow-xs dark:bg-[#4F46E5]"
+                          : "text-slate-700 hover:bg-[#F1F0FB] hover:text-[#2E2A85] dark:text-slate-200 dark:hover:bg-[#1B2130]"
                       }`}
                     >
                       {getMonthName(month, lang)}

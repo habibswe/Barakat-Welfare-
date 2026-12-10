@@ -171,7 +171,7 @@ export function ExpensesManager({
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Receipt className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+            <Receipt className="h-4 w-4 text-[#2E2A85] dark:text-[#A5B4FC]" />
             {isBn ? "সোসাইটির খরচ রেকর্ড করুন" : "Record Society Expense"}
           </CardTitle>
           <CardDescription>
@@ -262,7 +262,7 @@ export function ExpensesManager({
                 type="file"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
                 onChange={(e) => setReceipt(e.target.files?.[0] ?? null)}
-                className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-200 dark:text-slate-300 dark:file:bg-slate-800 dark:file:text-slate-200"
+                className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-[#EEEDFB] file:px-4 file:py-2 file:text-xs file:font-semibold file:text-[#2E2A85] hover:file:bg-[#E3E1F8] dark:text-slate-300 dark:file:bg-[#4F46E5]/15 dark:file:text-[#C7D2FE]"
               />
             </FieldWrapper>
 
@@ -339,24 +339,24 @@ export function ExpensesManager({
             </div>
           ) : (
             <>
-              <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
+              <div className="divide-y divide-slate-100 sm:hidden dark:divide-[#1F2937]">
                 {pagedExpenses.items.map((exp) => (
                   <div key={exp.id} className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-medium text-slate-900 dark:text-slate-100">
+                        <p className="font-bold text-slate-900 dark:text-white">
                           {translateExpenseCategory(exp.category, lang)}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
                           {formatDhakaDate(exp.expenseDate, lang)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold text-rose-700 tabular-nums dark:text-rose-400">
+                        <p className="font-bold text-rose-500 tabular-nums">
                           {formatBdt(exp.amountPoisha, { locale: lang })}
                         </p>
                         <Badge
-                          tone={exp.status === "POSTED" ? "neutral" : "warning"}
+                          tone={exp.status === "POSTED" ? "neutral" : "danger"}
                         >
                           {translateExpenseStatus(exp.status, lang)}
                         </Badge>
@@ -411,30 +411,30 @@ export function ExpensesManager({
                       <Th className="text-right">{isBn ? "অ্যাকশন" : "Actions"}</Th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-[#1F2937] dark:bg-[#151A25]">
                     {pagedExpenses.items.map((exp) => (
                       <tr key={exp.id}>
-                        <Td className="whitespace-nowrap">
+                        <Td className="whitespace-nowrap tabular-nums">
                           {formatDhakaDate(exp.expenseDate, lang)}
                         </Td>
-                        <Td className="whitespace-nowrap font-medium">
+                        <Td className="whitespace-nowrap font-semibold text-slate-900 dark:text-white">
                           {translateExpenseCategory(exp.category, lang)}
                         </Td>
                         <Td className="max-w-sm">
                           <div>{exp.description}</div>
                           {exp.status === "REVERSED" && exp.reversalReason ? (
-                            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            <div className="mt-1 text-xs text-rose-500">
                               {isBn ? "রিভার্স করেছেন" : "Reversed by"}{" "}
                               {exp.reversedByName}: {exp.reversalReason}
                             </div>
                           ) : null}
                         </Td>
-                        <Td className="text-right font-semibold text-rose-700 tabular-nums dark:text-rose-400">
+                        <Td className="text-right font-bold text-rose-500 tabular-nums">
                           {formatBdt(exp.amountPoisha, { locale: lang })}
                         </Td>
                         <Td>
                           <Badge
-                            tone={exp.status === "POSTED" ? "neutral" : "warning"}
+                            tone={exp.status === "POSTED" ? "neutral" : "danger"}
                           >
                             {translateExpenseStatus(exp.status, lang)}
                           </Badge>

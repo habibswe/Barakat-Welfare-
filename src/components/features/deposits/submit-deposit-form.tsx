@@ -2,22 +2,35 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import {
+  Banknote,
+  Landmark,
+  Paperclip,
+  Receipt,
+  Smartphone,
+  Wallet,
+} from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Badge, statusToBadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AmountInput, FieldWrapper, Textarea } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination";
-import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate } from "@/lib/finance/dates";
-import { formatBdt } from "@/lib/finance/money";
+import { formatBdt, parseBdtToPoisha } from "@/lib/finance/money";
 import { translateFeedback } from "@/lib/i18n/feedback";
 import { translateDepositStatus } from "@/lib/i18n/labels";
 import { slicePage } from "@/lib/pagination";
 import type { DepositSummaryItem } from "@/lib/queries/financial";
+import {
+  formatPaymentMethodLabel,
+  type DepositPaymentMethod,
+} from "@/types/domain";
+
+const QUICK_PRESET_BDT = [2500, 5000, 10000] as const;
 
 export function SubmitDepositView({
   defaultDate,
@@ -34,11 +47,14 @@ export function SubmitDepositView({
 
   const [amount, setAmount] = React.useState(monthlyExpectedBdt);
   const [depositDate, setDepositDate] = React.useState(defaultDate);
-  const [paymentMethod, setPaymentMethod] = React.useState<
-    "BANK" | "CASH" | "BKASH" | "NAGAD"
-  >("BANK");
+  const [paymentMethod, setPaymentMethod] =
+    React.useState<DepositPaymentMethod>("BANK");
   const [note, setNote] = React.useState("");
 
+  const [fieldErrors, setFieldErrors] = React.useState<{
+    amount?: string;
+    date?: string;
+  }>({});
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
@@ -50,28 +66,53 @@ export function SubmitDepositView({
     [ownDeposits, historyPage]
   );
 
+  let parsedCurrentPoisha = -1;
+  try {
+    parsedCurrentPoisha = parseBdtToPoisha(amount.trim());
+  } catch {
+    parsedCurrentPoisha = -1;
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+
+    const nextErrors: { amount?: string; date?: string } = {};
+    let poisha = 0;
+    try {
+      poisha = parseBdtToPoisha(amount.trim());
+      if (poisha <= 0) {
+        nextErrors.amount = isBn
+          ? "সঠিক পরিমাণ লিখুন"
+          : "Enter a valid amount";
+      }
+    } catch {
+      nextErrors.amount = isBn ? "সঠিক পরিমাণ লিখুন" : "Enter a valid amount";
+    }
+
+    if (!depositDate) {
+      nextErrors.date = isBn ? "তারিখ নির্বাচন করুন" : "Pick a date";
+    } else if (depositDate > defaultDate) {
+      nextErrors.date = isBn
+        ? "ভবিষ্যতের তারিখ দেওয়া যাবে না"
+        : "Date cannot be in the future";
+    }
+
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
 
     setSubmitting(true);
     try {
       const formData = new FormData();
       formData.set("amount", amount.trim());
       formData.set("depositDate", depositDate);
-      const methodLabel =
-        paymentMethod === "BANK"
-          ? "Bank Transfer"
-          : paymentMethod === "CASH"
-          ? "Cash"
-          : paymentMethod === "BKASH"
-          ? "bKash"
-          : "Nagad";
-      const combinedNote = note.trim()
-        ? `[${methodLabel}] ${note.trim()}`
-        : `[${methodLabel}]`;
-      formData.set("note", combinedNote);
+      formData.set("paymentMethod", paymentMethod);
+      if (note.trim()) {
+        formData.set("note", note.trim());
+      }
       formData.set("requestedAllocations", JSON.stringify([]));
 
       const response = await fetch("/api/deposits", {
@@ -81,15 +122,16 @@ export function SubmitDepositView({
 
       const payload = (await response.json()) as { error?: string; id?: string };
       if (!response.ok) {
-        setError(translateFeedback(payload.error ?? "Failed to submit deposit.", lang));
+        setError(
+          translateFeedback(payload.error ?? "Failed to submit deposit.", lang)
+        );
         return;
       }
 
       setSuccess(
-        translateFeedback(
-          "Deposit submitted and marked as PENDING. An administrator will verify and approve it.",
-          lang
-        )
+        isBn
+          ? "জমা অনুমোদনের জন্য পাঠানো হয়েছে। অ্যাডমিন যাচাই করার পর ব্যালেন্সে যোগ হবে।"
+          : "Deposit sent for approval. It will join the verified balance once approved."
       );
       setNote("");
       router.refresh();
@@ -105,84 +147,131 @@ export function SubmitDepositView({
     }
   }
 
+  const paymentMethods: Array<{
+    value: DepositPaymentMethod;
+    bn: string;
+    en: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { value: "BANK", bn: "ব্যাংক ট্রান্সফার", en: "Bank transfer", Icon: Landmark },
+    { value: "CASH", bn: "নগদ / হাতে-হাতে", en: "Cash", Icon: Banknote },
+    { value: "BKASH", bn: "বিকাশ", en: "bKash", Icon: Smartphone },
+    { value: "NAGAD", bn: "নগদ (মোবাইল)", en: "Nagad", Icon: Wallet },
+  ];
+
   return (
-    <div className="space-y-6">
-      <Card>
+    <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+      {/* Left / Main Form Card */}
+      <Card className="overflow-hidden lg:col-span-7">
         <CardHeader>
           <CardTitle>
-            {isBn ? "নতুন ডিপোজিট জমা দিন" : "New Deposit Submission"}
+            {isBn ? "নতুন ডিপোজিট জমা দিন" : "New deposit"}
           </CardTitle>
           <CardDescription>
             {isBn
               ? "আপনার জমার তথ্য দিন। অ্যাডমিন অনুমোদন করার পরেই তা যাচাইকৃত ব্যালেন্সে যোগ হবে।"
-              : "Submit your deposit details. Funds only count toward the verified balance after administrator approval."}
+              : "It joins the verified balance once an administrator approves it."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {error ? <Alert tone="error">{error}</Alert> : null}
             {success ? <Alert tone="success">{success}</Alert> : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <FieldWrapper
                 id="deposit-amount"
-                label={isBn ? "জমার পরিমাণ (টাকা)" : "Deposit Amount (BDT)"}
+                label={isBn ? "জমার পরিমাণ (টাকা)" : "Amount (BDT)"}
                 hint={
                   isBn
                     ? "আংশিক অথবা অতিরিক্ত জমা দেওয়া যাবে।"
-                    : "Partial or extra deposits are permitted."
+                    : "Partial or extra deposits are allowed."
                 }
+                error={fieldErrors.amount}
                 required
               >
                 <AmountInput
                   id="deposit-amount"
                   placeholder="5000.00"
                   value={amount}
-                  onValueChange={setAmount}
+                  error={fieldErrors.amount}
+                  onValueChange={(val) => {
+                    setAmount(val);
+                    setFieldErrors((prev) => ({ ...prev, amount: undefined }));
+                  }}
                   required
                 />
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {QUICK_PRESET_BDT.map((preset) => {
+                    const presetPoisha = preset * 100;
+                    const isSelected = parsedCurrentPoisha === presetPoisha;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setAmount(preset.toFixed(2));
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            amount: undefined,
+                          }));
+                        }}
+                        className={`h-7 rounded-full px-3 text-xs font-semibold tabular-nums transition ${
+                          isSelected
+                            ? "bg-[#2E2A85] text-white shadow-2xs dark:bg-[#4F46E5]"
+                            : "bg-[#EEEDFB] text-[#2E2A85] ring-1 ring-[#2E2A85]/10 hover:bg-[#E3E1F8] dark:bg-[#4F46E5]/15 dark:text-[#A5B4FC] dark:ring-[#4F46E5]/30"
+                        }`}
+                      >
+                        {formatBdt(presetPoisha, { locale: lang })}
+                      </button>
+                    );
+                  })}
+                </div>
               </FieldWrapper>
 
               <FieldWrapper
                 id="deposit-date"
-                label={isBn ? "জমার তারিখ" : "Deposit Date"}
+                label={isBn ? "জমার তারিখ" : "Deposit date"}
+                error={fieldErrors.date}
                 required
               >
                 <DatePicker
                   id="deposit-date"
                   value={depositDate}
-                  onChange={setDepositDate}
+                  max={defaultDate}
+                  onChange={(nextDate) => {
+                    setDepositDate(nextDate);
+                    setFieldErrors((prev) => ({ ...prev, date: undefined }));
+                  }}
                 />
               </FieldWrapper>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                {isBn ? "পেমেন্ট মাধ্যম" : "Payment Method"}{" "}
-                <span className="text-rose-500">*</span>
-              </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {(
-                  [
-                    { value: "BANK", label: isBn ? "ব্যাংক ট্রান্সফার" : "Bank Transfer" },
-                    { value: "CASH", label: isBn ? "নগদ / হাতে-হাতে" : "Cash" },
-                    { value: "BKASH", label: isBn ? "বিকাশ" : "bKash" },
-                    { value: "NAGAD", label: isBn ? "নগদ (মোবাইল)" : "Nagad" },
-                  ] as const
-                ).map((method) => {
-                  const active = paymentMethod === method.value;
+            {/* 2x2 Payment Method Grid */}
+            <div className="space-y-1.5">
+              <span className="block text-[13px] font-medium text-slate-600 dark:text-slate-300">
+                {isBn ? "পেমেন্ট মাধ্যম" : "Payment method"}
+                <span className="ml-0.5 text-rose-500">*</span>
+              </span>
+              <div className="grid grid-cols-2 gap-2.5">
+                {paymentMethods.map(({ value, bn, en, Icon }) => {
+                  const active = paymentMethod === value;
                   return (
                     <button
-                      key={method.value}
+                      key={value}
                       type="button"
-                      onClick={() => setPaymentMethod(method.value)}
-                      className={`min-h-11 rounded-2xl border px-3 py-2 text-xs font-semibold transition-all active:scale-[0.98] ${
+                      onClick={() => {
+                        setPaymentMethod(value);
+                        setFieldErrors((prev) => ({ ...prev, trx: undefined }));
+                      }}
+                      className={`flex h-12 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold transition active:scale-[0.98] ${
                         active
-                          ? "border-[#332A92] bg-[#F2F1F9] text-[#332A92] shadow-xs dark:border-indigo-500 dark:bg-indigo-950/60 dark:text-indigo-200"
-                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                          ? "border-[#2E2A85] bg-[#F1F0FB] text-[#2E2A85] dark:border-[#4F46E5] dark:bg-[#4F46E5]/15 dark:text-[#C7D2FE] dark:shadow-[0_0_18px_-6px_rgba(79,70,229,0.9)]"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-[#1F2937] dark:bg-[#0F131C] dark:text-slate-300 dark:hover:bg-[#1B2130]"
                       }`}
                     >
-                      {method.label}
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{isBn ? bn : en}</span>
                     </button>
                   );
                 })}
@@ -195,182 +284,132 @@ export function SubmitDepositView({
                 title={
                   isBn
                     ? "মোবাইল ব্যাংকিং চার্জ নীতিমালা"
-                    : "Mobile Banking Charge Policy"
+                    : "Mobile banking fee policy"
                 }
               >
                 {isBn
                   ? "বিকাশ বা নগদে টাকা পাঠালে অবশ্যই ক্যাশ-আউট / ট্রান্সফার খরচসহ পাঠাতে হবে, যাতে সমিতির নিট জমা পূর্ণ থাকে।"
-                  : "When sending via bKash or Nagad, you must include the cash-out / transfer fee so the net society deposit remains full."}
+                  : "When sending via bKash or Nagad, include the cash-out / transfer fee so the society's net deposit remains full."}
               </Alert>
             ) : null}
 
             <FieldWrapper
               id="deposit-note"
-              label={isBn ? "নোট (ঐচ্ছিক)" : "Note (Optional)"}
+              label={isBn ? "নোট (ঐচ্ছিক)" : "Note (optional)"}
             >
               <Textarea
                 id="deposit-note"
-                rows={2}
+                rows={3}
                 placeholder={
                   isBn
                     ? "ব্যাংক শাখার নাম, প্রেরকের নম্বর বা অতিরিক্ত তথ্য"
-                    : "Branch name, sender number, or additional details"
+                    : "Bank branch, sender number or extra details"
                 }
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
+                className="resize-none"
               />
             </FieldWrapper>
 
-            <div className="flex justify-end">
-              <Button
-                type="submit"
-                pill
-                size="lg"
-                className="w-full sm:w-auto"
-                isLoading={submitting}
-              >
-                {isBn
-                  ? "অনুমোদনের জন্য জমা দিন"
-                  : "Submit Deposit for Approval"}
-              </Button>
-            </div>
+            <Button
+              type="submit"
+              pill
+              size="lg"
+              className="w-full"
+              isLoading={submitting}
+            >
+              {isBn ? "অনুমোদনের জন্য জমা দিন" : "Submit for approval"}
+            </Button>
           </form>
         </CardContent>
       </Card>
 
-      <Card>
+      {/* Right / Personal Deposit History Card */}
+      <Card className="overflow-hidden lg:col-span-5">
         <CardHeader>
           <CardTitle>
-            {isBn ? "আপনার জমার ইতিহাস" : "Your Deposit Submissions"}
+            {isBn ? "আপনার জমার ইতিহাস" : "Your deposit history"}
           </CardTitle>
           <CardDescription>
             {isBn
               ? "আপনার জমাগুলোর অনুমোদনের অবস্থা দেখুন।"
-              : "Track approval status for your deposits."}
+              : "Track the approval status of your deposits."}
           </CardDescription>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="space-y-2.5 p-4">
           {ownDeposits.length === 0 ? (
-            <div className="p-5">
-              <EmptyState
-                title={isBn ? "এখনো কোনো জমা নেই" : "No deposits submitted yet"}
-                description={
-                  isBn
-                    ? "আপনার মাসিক চাঁদা রেকর্ড করতে উপরের ফর্মটি ব্যবহার করুন।"
-                    : "Use the form above to record your monthly deposit."
-                }
-              />
-            </div>
+            <EmptyState
+              icon={<Receipt className="h-4 w-4" />}
+              title={isBn ? "এখনো কোনো জমা নেই" : "No deposits yet"}
+              description={
+                isBn
+                  ? "আপনার মাসিক চাঁদা রেকর্ড করতে ফর্মটি ব্যবহার করুন।"
+                  : "Use the form to record your monthly dues."
+              }
+            />
           ) : (
             <>
-              <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
+              <div className="space-y-2.5">
                 {pagedHistory.items.map((d) => (
-                  <div key={d.id} className="space-y-2 p-4">
+                  <div
+                    key={d.id}
+                    className="rounded-xl border border-slate-100 p-3 dark:border-[#1F2937]"
+                  >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                      <div className="min-w-0">
+                        <p className="text-[16px] font-bold text-slate-900 tabular-nums dark:text-white">
                           {formatBdt(d.amountPoisha, { locale: lang })}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-[12px] text-slate-500 tabular-nums dark:text-slate-400">
                           {formatDhakaDate(d.depositDate, lang)} ·{" "}
-                          <span className="font-mono">{d.bankReference}</span>
+                          {formatPaymentMethodLabel(d.paymentMethod, lang)}
                         </p>
                       </div>
-                      <Badge
-                        tone={
-                          d.status === "APPROVED"
-                            ? "success"
-                            : d.status === "REJECTED"
-                            ? "danger"
-                            : "warning"
-                        }
-                      >
+                      <Badge tone={statusToBadgeTone(d.status)}>
                         {translateDepositStatus(d.status, lang)}
                       </Badge>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
-                      {d.status === "REJECTED"
-                        ? isBn
-                          ? `কারণ: ${d.rejectionReason || "অ্যাডমিন কর্তৃক বাতিল"}`
-                          : `Reason: ${d.rejectionReason || "Rejected by administrator"}`
-                        : d.status === "APPROVED"
-                        ? isBn
-                          ? `অনুমোদনকারী: ${d.reviewedByName ?? "অ্যাডমিন"} · বরাদ্দ ${formatBdt(d.allocatedPoisha, { locale: lang })}`
-                          : `Approved by ${d.reviewedByName ?? "Admin"} · Allocated ${formatBdt(d.allocatedPoisha)}`
-                        : isBn
-                        ? "অ্যাডমিন পর্যালোচনার অপেক্ষায় (এখনো ব্যালেন্সে যোগ হয়নি)"
-                        : "Awaiting admin review (not yet in society balance)"}
-                    </p>
+
+                    <div className="mt-2 space-y-0.5 text-[12px] text-slate-600 dark:text-slate-300">
+                      <p className="truncate">
+                        {isBn ? "রেফারেন্স / TrxID" : "Ref / TrxID"}:{" "}
+                        <span className="font-mono font-semibold">
+                          {d.bankReference}
+                        </span>
+                      </p>
+                      {d.hasProof ? (
+                        <p className="inline-flex items-center gap-1 text-[#2E2A85] dark:text-[#A5B4FC]">
+                          <Paperclip className="h-3 w-3" />
+                          <span>
+                            {isBn ? "রসিদ সংযুক্ত আছে" : "Receipt attached"}
+                          </span>
+                        </p>
+                      ) : null}
+                      {d.note ? (
+                        <p className="truncate text-slate-500 dark:text-slate-400">
+                          {d.note}
+                        </p>
+                      ) : null}
+                      {d.status === "REJECTED" && d.rejectionReason ? (
+                        <p className="mt-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+                          {isBn ? "বাতিলের কারণ: " : "Reason: "}
+                          {d.rejectionReason}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
                 ))}
               </div>
-              <div className="hidden sm:block">
-                <TableContainer>
-                  <thead>
-                    <tr>
-                      <Th>{isBn ? "তারিখ" : "Date"}</Th>
-                      <Th>{isBn ? "রেফারেন্স" : "Reference"}</Th>
-                      <Th className="text-right">{isBn ? "পরিমাণ" : "Amount"}</Th>
-                      <Th className="text-right">{isBn ? "বরাদ্দ" : "Allocated"}</Th>
-                      <Th>{isBn ? "অবস্থা" : "Status"}</Th>
-                      <Th>{isBn ? "পর্যালোচনা তথ্য" : "Review Details"}</Th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
-                    {pagedHistory.items.map((d) => (
-                      <tr key={d.id}>
-                        <Td className="whitespace-nowrap">
-                          {formatDhakaDate(d.depositDate, lang)}
-                        </Td>
-                        <Td className="font-mono text-xs text-slate-700 dark:text-slate-300">
-                          {d.bankReference}
-                        </Td>
-                        <Td className="text-right font-medium tabular-nums">
-                          {formatBdt(d.amountPoisha, { locale: lang })}
-                        </Td>
-                        <Td className="text-right text-slate-600 tabular-nums dark:text-slate-400">
-                          {d.status === "APPROVED"
-                            ? isBn
-                              ? `${formatBdt(d.allocatedPoisha, { locale: lang })} (${formatBdt(d.unallocatedPoisha, { locale: lang })} ক্রেডিট)`
-                              : `${formatBdt(d.allocatedPoisha)} (${formatBdt(d.unallocatedPoisha)} credit)`
-                            : "—"}
-                        </Td>
-                        <Td>
-                          <Badge
-                            tone={
-                              d.status === "APPROVED"
-                                ? "success"
-                                : d.status === "REJECTED"
-                                ? "danger"
-                                : "warning"
-                            }
-                          >
-                            {translateDepositStatus(d.status, lang)}
-                          </Badge>
-                        </Td>
-                        <Td className="text-xs text-slate-500 dark:text-slate-400">
-                          {d.status === "REJECTED"
-                            ? d.rejectionReason ||
-                              (isBn ? "অ্যাডমিন কর্তৃক বাতিল" : "Rejected by administrator")
-                            : d.status === "APPROVED"
-                            ? isBn
-                              ? `অনুমোদন: ${d.reviewedByName ?? "অ্যাডমিন"}`
-                              : `Approved by ${d.reviewedByName ?? "Admin"}`
-                            : isBn
-                            ? "অ্যাডমিন পর্যালোচনার অপেক্ষায়"
-                            : "Awaiting admin review"}
-                        </Td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </TableContainer>
-              </div>
-              <PaginationControls
-                page={pagedHistory.page}
-                pageSize={historyPageSize}
-                totalCount={pagedHistory.totalCount}
-                onPageChange={setHistoryPage}
-              />
+              {pagedHistory.totalCount > historyPageSize ? (
+                <div className="-mx-4 -mb-4 pt-2">
+                  <PaginationControls
+                    page={pagedHistory.page}
+                    pageSize={historyPageSize}
+                    totalCount={pagedHistory.totalCount}
+                    onPageChange={setHistoryPage}
+                  />
+                </div>
+              ) : null}
             </>
           )}
         </CardContent>

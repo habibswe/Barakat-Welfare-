@@ -2,12 +2,10 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { Printer, ScrollText } from "lucide-react";
 import { ConstitutionArticlesGrid } from "@/components/features/constitution/constitution-articles";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { Button } from "@/components/ui/button";
 import { formatBdt, formatLocalizedNumber } from "@/lib/finance/money";
-import { formatCommitteeRoleLabel, type CommitteeRole } from "@/types/domain";
+import type { CommitteeRole } from "@/types/domain";
 
 export interface CommitteeRosterItem {
   id: string;
@@ -19,83 +17,25 @@ export function ConstitutionView({
   groupName,
   monthlyExpectedPoisha,
   monthlyDueDay,
-  committeeMembers,
 }: {
   groupName: string;
   monthlyExpectedPoisha: number;
   monthlyDueDay: number;
-  committeeMembers: CommitteeRosterItem[];
+  committeeMembers?: CommitteeRosterItem[];
 }) {
-  const { lang, setLang } = usePreferences();
+  const { lang } = usePreferences();
   const monthlyFormatted = formatBdt(monthlyExpectedPoisha, { locale: lang });
   const dueDayFormatted = formatLocalizedNumber(monthlyDueDay, lang);
 
   return (
     <div className="space-y-5">
-      {/* Controls Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between print:hidden dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F2F1F9] text-[#332A92] dark:bg-indigo-950 dark:text-indigo-400">
-            <ScrollText className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-              {lang === "bn"
-                ? "সমিতির নীতিমালা ও গঠনতন্ত্র"
-                : "Society Constitution & Policies"}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {lang === "bn"
-                ? "সদস্যদের প্রস্তাবনাসহ বারাকাত ওয়েলফেয়ার সোসাইটির সমন্বিত নীতিমালা।"
-                : "Consolidated constitution & member-proposed bylaws for Barakat Welfare Society."}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap shrink-0">
-          <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
-            <button
-              type="button"
-              onClick={() => setLang("bn")}
-              className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                lang === "bn"
-                  ? "bg-white text-[#332A92] shadow-xs dark:bg-slate-900 dark:text-indigo-400"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              }`}
-            >
-              বাংলা
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang("en")}
-              className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                lang === "en"
-                  ? "bg-white text-[#332A92] shadow-xs dark:bg-slate-900 dark:text-indigo-400"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              }`}
-            >
-              English
-            </button>
-          </div>
-
-          <Button
-            size="sm"
-            className="h-9 shrink-0 whitespace-nowrap"
-            onClick={() => window.print()}
-          >
-            <Printer className="h-4 w-4" />
-            {lang === "bn" ? "প্রিন্ট / PDF" : "Print / Save PDF"}
-          </Button>
-        </div>
-      </div>
-
       {/* Printable Official Document */}
-      <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs print:rounded-none print:border-0 print:bg-white print:text-slate-900 print:shadow-none dark:border-slate-800 dark:bg-slate-900">
+      <article className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_10px_28px_-16px_rgba(46,42,133,0.18)] print:rounded-none print:border-0 print:bg-white print:text-slate-900 print:shadow-none dark:border-[#1F2937] dark:bg-[#151A25]">
         {/* Royal Indigo Branded Header */}
-        <div className="border-b-2 border-[#332A92] bg-linear-to-r from-[#F2F1F9] via-white to-slate-50 px-6 py-5 print:bg-white print:px-2 print:py-4 dark:from-indigo-950/50 dark:via-slate-900 dark:to-slate-900">
+        <div className="border-b-2 border-[#2E2A85] bg-[#F6F5FD] px-5 py-5 sm:px-6 print:bg-white print:px-2 print:py-4 dark:border-[#4F46E5] dark:bg-[#4F46E5]/8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#332A92]/20 bg-white p-0.5">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#2E2A85]/20 bg-white p-0.5">
                 <Image
                   src="/logo.png"
                   alt={groupName}
@@ -106,10 +46,10 @@ export function ConstitutionView({
                 />
               </div>
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-slate-100 print:text-slate-900">
+                <h2 className="text-[18px] font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white print:text-slate-900">
                   {lang === "bn" ? "বারাকাত ওয়েলফেয়ার সোসাইটি" : groupName}
                 </h2>
-                <p className="text-xs font-medium text-[#332A92] dark:text-indigo-400 print:text-[#332A92]">
+                <p className="text-xs font-semibold text-[#2E2A85] dark:text-[#A5B4FC] print:text-[#2E2A85]">
                   {lang === "bn"
                     ? "সাবালিয়া, টাঙ্গাইল সদর · প্রতিষ্ঠাকাল: ০১/০৮/২০২৬"
                     : "Sabalia, Tangail Sadar · Established: 01/08/2026"}
@@ -118,48 +58,21 @@ export function ConstitutionView({
             </div>
 
             <div className="sm:text-right">
-              <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300 print:bg-amber-100 print:text-amber-800">
+              <span className="inline-block rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30 print:bg-amber-100 print:text-amber-800">
                 {lang === "bn"
                   ? "খসড়া ও সমন্বিত নীতিমালা"
                   : "Draft & Consolidated Bylaws"}
               </span>
-              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 print:text-slate-500">
+              <p className="mt-1.5 text-[11.5px] text-slate-500 dark:text-slate-400 print:text-slate-500">
                 {lang === "bn"
                   ? `মাসিক চাঁদা: ${monthlyFormatted} · জমার শেষ তারিখ: প্রতি মাসের ${dueDayFormatted} তারিখ`
-                  : `Monthly Fee: ${monthlyFormatted} · Due Day: ${dueDayFormatted}th of each month`}
+                  : `Monthly Fee: ${monthlyFormatted} · Due Day: ${dueDayFormatted}th of every month`}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="space-y-5 p-6 print:space-y-4 print:px-2 print:py-4">
-          {/* Active Committee Roster (if assigned) */}
-          {committeeMembers.length > 0 ? (
-            <div className="rounded-lg border border-[#332A92]/15 bg-[#F2F1F9]/70 p-4 dark:border-indigo-800/60 dark:bg-indigo-950/30 print:border-[#332A92]/20 print:bg-[#F2F1F9]/70">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#332A92] dark:text-indigo-300 print:text-[#332A92]">
-                {lang === "bn"
-                  ? "বর্তমান কার্যকরী কমিটি"
-                  : "Current Executive Committee"}
-              </h3>
-              <div className="mt-2.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {committeeMembers.map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between rounded-md border border-[#332A92]/10 bg-white px-3 py-2 text-xs dark:border-indigo-800/50 dark:bg-slate-900 print:border-[#332A92]/15 print:bg-white"
-                  >
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 print:text-slate-900">
-                      {m.fullName}
-                    </span>
-                    <span className="rounded-full bg-[#F2F1F9] px-2 py-0.5 font-medium text-[#332A92] dark:bg-indigo-950 dark:text-indigo-300 print:bg-[#F2F1F9] print:text-[#332A92]">
-                      {formatCommitteeRoleLabel(m.committeeRole, lang)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          {/* Articles Grid */}
+        <div className="space-y-5 p-5 sm:p-6 print:space-y-4 print:px-2 print:py-4">
           <ConstitutionArticlesGrid
             lang={lang}
             monthlyAmountFormatted={monthlyFormatted}
@@ -168,28 +81,28 @@ export function ConstitutionView({
           />
 
           {/* Signature Block */}
-          <div className="break-inside-avoid mt-6 grid grid-cols-2 gap-6 border-t border-slate-200 pt-8 sm:grid-cols-4 dark:border-slate-800 print:border-slate-200">
+          <div className="mt-6 grid break-inside-avoid grid-cols-2 gap-6 border-t border-slate-100 pt-8 sm:grid-cols-4 dark:border-[#1F2937] print:border-slate-200">
             <div className="text-center">
               <div className="mx-auto mb-1.5 w-32 border-b border-slate-400" />
-              <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 print:text-slate-800">
+              <p className="text-xs font-bold text-slate-800 dark:text-slate-200 print:text-slate-800">
                 {lang === "bn" ? "সভাপতি" : "President"}
               </p>
             </div>
             <div className="text-center">
               <div className="mx-auto mb-1.5 w-32 border-b border-slate-400" />
-              <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 print:text-slate-800">
+              <p className="text-xs font-bold text-slate-800 dark:text-slate-200 print:text-slate-800">
                 {lang === "bn" ? "সাধারণ সম্পাদক" : "General Secretary"}
               </p>
             </div>
             <div className="text-center">
               <div className="mx-auto mb-1.5 w-32 border-b border-slate-400" />
-              <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 print:text-slate-800">
+              <p className="text-xs font-bold text-slate-800 dark:text-slate-200 print:text-slate-800">
                 {lang === "bn" ? "কোষাধ্যক্ষ" : "Treasurer"}
               </p>
             </div>
             <div className="text-center">
               <div className="mx-auto mb-1.5 w-32 border-b border-slate-400" />
-              <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 print:text-slate-800">
+              <p className="text-xs font-bold text-slate-800 dark:text-slate-200 print:text-slate-800">
                 {lang === "bn" ? "তারিখ" : "Date"}
               </p>
             </div>

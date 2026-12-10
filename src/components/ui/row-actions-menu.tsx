@@ -37,8 +37,8 @@ export function RowActionsMenu({
     const btn = buttonRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
-    const menuWidth = 192; // w-48
-    const estimatedHeight = visibleItems.length * 36 + 16;
+    const menuWidth = 200;
+    const estimatedHeight = visibleItems.length * 38 + 16;
     const spaceBelow = window.innerHeight - rect.bottom;
     const openUpward = spaceBelow < estimatedHeight + 12 && rect.top > estimatedHeight;
 
@@ -104,7 +104,7 @@ export function RowActionsMenu({
           }
           setOpen((prev) => !prev);
         }}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-slate-500 transition-colors hover:border-slate-200 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-[#F1F0FB] hover:text-[#2E2A85] focus:outline-none focus:ring-2 focus:ring-[#2E2A85]/20 dark:bg-[#1B2130] dark:text-slate-300 dark:hover:bg-[#4F46E5]/20 dark:hover:text-[#C7D2FE]"
       >
         <MoreVertical className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -118,12 +118,12 @@ export function RowActionsMenu({
             left: coords.left,
             transform: coords.openUpward ? "translateY(-100%)" : undefined,
           }}
-          className="fixed z-50 w-48 rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg ring-1 ring-slate-900/5 dark:border-slate-700 dark:bg-slate-900 dark:ring-white/10"
+          className="fixed z-50 w-52 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-[0_14px_36px_-10px_rgba(46,42,133,0.25)] dark:border-[#1F2937] dark:bg-[#151A25] dark:shadow-[0_14px_36px_-10px_rgba(0,0,0,0.85)]"
         >
           {visibleItems.map((item) => (
             <React.Fragment key={item.key}>
               {item.dividerBefore ? (
-                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                <div className="my-1 border-t border-slate-100 dark:border-[#1F2937]" />
               ) : null}
               <button
                 type="button"
@@ -133,10 +133,10 @@ export function RowActionsMenu({
                   setOpen(false);
                   item.onSelect();
                 }}
-                className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                   item.tone === "danger"
-                    ? "text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/60"
-                    : "text-slate-700 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                    ? "text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                    : "text-slate-700 hover:bg-[#F1F0FB] hover:text-[#2E2A85] dark:text-slate-200 dark:hover:bg-[#1B2130] dark:hover:text-white"
                 }`}
               >
                 {item.icon ? (

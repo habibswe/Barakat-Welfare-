@@ -18,10 +18,17 @@ export type CommitteeRole =
   | "MEMBER";
 export type MemberStatus = "INVITED" | "ACTIVE" | "INACTIVE";
 export type DepositStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type DepositPaymentMethod = "BANK" | "CASH" | "BKASH" | "NAGAD";
 export type ExpenseStatus = "POSTED" | "REVERSED";
 export type ContributionDerivedStatus = "PAID" | "PARTIAL" | "PENDING" | "OVERDUE";
 export type LedgerEntryType = "DEPOSIT_CREDIT" | "EXPENSE_DEBIT" | "EXPENSE_REVERSAL";
 export type LedgerDirection = "CREDIT" | "DEBIT";
+export type NotificationType =
+  | "DEPOSIT_SUBMITTED"
+  | "DEPOSIT_APPROVED"
+  | "DEPOSIT_REJECTED"
+  | "EXPENSE_POSTED"
+  | "SYSTEM";
 
 export interface RequestedAllocation {
   year: number;
@@ -42,6 +49,27 @@ export function formatMemberRoleLabel(role: MemberRole): string {
     case "MEMBER":
       return "Member";
   }
+}
+
+export const PAYMENT_METHOD_OPTIONS: Array<{
+  value: DepositPaymentMethod;
+  en: string;
+  bn: string;
+}> = [
+  { value: "BANK", en: "Bank Transfer", bn: "ব্যাংক ট্রান্সফার" },
+  { value: "CASH", en: "Cash / Hand-to-hand", bn: "নগদ / হাতে-হাতে" },
+  { value: "BKASH", en: "bKash", bn: "বিকাশ" },
+  { value: "NAGAD", en: "Nagad", bn: "নগদ (মোবাইল)" },
+];
+
+export function formatPaymentMethodLabel(
+  method: DepositPaymentMethod | string | null | undefined,
+  lang: "en" | "bn" = "bn"
+): string {
+  const upper = (method ?? "BANK").toUpperCase();
+  const found = PAYMENT_METHOD_OPTIONS.find((item) => item.value === upper);
+  if (!found) return lang === "bn" ? "ব্যাংক ট্রান্সফার" : "Bank Transfer";
+  return lang === "bn" ? found.bn : found.en;
 }
 
 export const COMMITTEE_ROLE_OPTIONS: Array<{

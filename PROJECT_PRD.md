@@ -100,28 +100,34 @@
 - `error.tsx` — Graceful connection/query error boundary
 
 ### D. Admin Portal (`src/app/(admin)/admin/`)
+- `/admin` — Redirects to `/admin/dashboard`
 - `/admin/dashboard` — Society-wide KPIs, pending queue, financial overview
-- `/admin/deposits` — Review pending deposits, view proof via admin-only signed URL, approve or reject; `SUPER_ADMIN` can also record deposits on behalf of any active member (`submitDepositForMemberAction`, auto-approved when entered for another member)
+- `/admin/deposits` — Review pending deposits, view proof via admin-only signed URL, approve or reject; `SUPER_ADMIN` can also record deposits on behalf of any active member (`submitDepositForMemberAction`, auto-approved when entered for another member or self)
 - `/admin/expenses` — Post society expenses (`POST /api/expenses` with optional receipt) and reverse erroneous expenses
-- `/admin/members` — `SUPER_ADMIN`: Dual onboarding tabs (**Username & Password** direct creation + **Email Invite**), side-by-side Access & Committee selector, Three-Dot (`⋮`) actions menu (`Edit Details` for name/username/email/phone/address, `Resend Invitation`, `Reset Password`, `Make Admin / Make Member`, `Activate / Deactivate`), 6+ months due review badge, verified principal column; `ADMIN`: Read-only member directory
+- `/admin/members` — `SUPER_ADMIN`: Dual onboarding tabs (**Username & Password** direct creation + **Email Invite**), side-by-side Access & Committee selector, Three-Dot (`⋮`) actions menu (`Edit Details` for name/username/email/phone/address, `Resend Invitation`, `Reset Password`, `Make Admin / Make Member`, `Activate / Deactivate`), 6+ months due review badge, verified principal column; `ADMIN`: Read-only member directory (all `SUPER_ADMIN` controls hidden)
 - `/admin/reports` — Financial reporting, cashflow chart (`recharts`), CSV export
-- `/admin/reconciliation` — Record immutable bank statement balance vs. ledger balance snapshots
+- `/admin/reconciliation` — Record immutable bank statement balance vs. ledger balance snapshots with optional statement upload (`bank-statements` private bucket)
 - `/admin/audit-logs` — Server-paginated (`25/page`) & filterable immutable audit log viewer
-- `/admin/settings` — `SUPER_ADMIN`: Edit society name, monthly target & monthly due day (`default: 20`); `ADMIN`: Read-only view
+- `/admin/settings` — `SUPER_ADMIN` only (redirects `ADMIN` to `/admin/dashboard`): Edit society name, monthly target & monthly due day (`default: 20`) + `/api/health` keepalive status card
+- `/admin/backup` — `SUPER_ADMIN` only (redirects `ADMIN` to `/admin/dashboard`): Full `.json` snapshot export and validated restore
 - `error.tsx` — Graceful error boundary
 
 ### E. API Route Handlers (`src/app/api/`)
 - `GET /api/health` — Public/cron keepalive endpoint (optional `CRON_SECRET` Bearer guard) running a lightweight `groups` head/count check to prevent hosted Supabase free-tier auto-pausing
-- `POST /api/deposits` — Validates deposit form (+ optional payment proof upload to `payment-proofs`) and calls `submit_deposit` RPC
+- `POST /api/deposits` — Validates deposit form (+ optional payment proof upload to `payment-proofs` and `payment_method`) and calls `submit_deposit` RPC
 - `GET /api/admin/deposits/[depositId]/proof` — Admin/Super Admin signed URL (60s, audit logged)
 - `POST /api/expenses` — Admin/Super Admin expense creation + `post_expense` RPC
 - `GET /api/expenses/[expenseId]/receipt` — Member-accessible receipt download/redirect
+- `POST /api/admin/reconciliation` — Admin/Super Admin bank reconciliation with optional statement upload to `bank-statements` + `record_bank_reconciliation` RPC
+- `GET /api/admin/reconciliation/[reconciliationId]/statement` — Admin/Super Admin signed URL for bank statement download
+- `GET /api/admin/backup` & `POST /api/admin/restore` — `SUPER_ADMIN`-only full JSON backup & restore endpoints
 
 ### F. Server Actions (`src/actions/`)
 - `auth.ts`: `signInWithIdentifierAction`, `signOutAction`
 - `deposits.ts`: `approveDepositAction`, `rejectDepositAction`, `allocateCreditAction`, `submitDepositForMemberAction` (`SUPER_ADMIN`)
 - `expenses.ts`: `reverseExpenseAction`
 - `members.ts`: `updateProfileAction`, `inviteMemberAction` (`SUPER_ADMIN`), `createDirectMemberAction` (`SUPER_ADMIN`), `resendInviteAction` (`SUPER_ADMIN`), `updateMemberDetailsAction` (`SUPER_ADMIN`), `updateMemberStatusAction` (`SUPER_ADMIN`), `updateMemberRoleAction` (`SUPER_ADMIN`), `updateCommitteeRoleAction` (`SUPER_ADMIN`), `resetMemberPasswordAction` (`SUPER_ADMIN`), `updateGroupSettingsAction` (`SUPER_ADMIN`)
+- `notifications.ts`: `markNotificationReadAction`, `markAllNotificationsReadAction`
 - `reconciliation.ts`: `recordReconciliationAction`
 
 ---
@@ -141,9 +147,10 @@
 10. [`0010_super_admin_proxy_deposit.sql`](supabase/migrations/0010_super_admin_proxy_deposit.sql) — Adds `submit_deposit_for_member` RPC for `SUPER_ADMIN` proxy deposit entry
 11. [`0011_super_admin_self_deposit_rule.sql`](supabase/migrations/0011_super_admin_self_deposit_rule.sql) — Replaces `chk_deposits_no_self_review` with role-aware trigger `trg_deposits_role_aware_self_review` and updates `approve_deposit`, `reject_deposit`, and `submit_deposit_for_member` so `SUPER_ADMIN` can self-submit/auto-approve and self-review while `ADMIN` self-approval remains blocked
 12. [`0012_super_admin_backup_restore.sql`](supabase/migrations/0012_super_admin_backup_restore.sql) — Adds transaction-local `barakat.restore_mode` guard to immutability triggers and `restore_group_backup` RPC for `SUPER_ADMIN` full backup/restore (`/admin/backup`, `/api/admin/backup`, `/api/admin/restore`)
+13. [`0013_notifications_and_reconciliation_upgrades.sql`](supabase/migrations/0013_notifications_and_reconciliation_upgrades.sql) — Adds `notifications` table + RLS + `trg_notify_deposit_events`, `deposits.payment_method`, `bank_reconciliations.statement_path` + `bank-statements` private bucket, and updates `deposit_summaries`, `submit_deposit`, `submit_deposit_for_member`, `record_bank_reconciliation`, and `restore_group_backup`
 
-### 11 Tables & 3 Views
-- **Tables:** `profiles` (with `username`), `groups`, `group_members`, `contributions`, `deposits`, `payment_proofs`, `contribution_allocations`, `expenses`, `ledger_entries`, `audit_logs`, `bank_reconciliations`
+### 12 Tables & 3 Views
+- **Tables:** `profiles` (with `username`), `groups`, `group_members`, `contributions`, `deposits` (with `payment_method`), `payment_proofs`, `contribution_allocations`, `expenses`, `ledger_entries`, `audit_logs`, `bank_reconciliations` (with `statement_path`), `notifications`
 - **Views:** `contribution_summaries`, `deposit_summaries`, `group_financial_summary`
 
 ### Key RPC Functions

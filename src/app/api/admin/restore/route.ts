@@ -18,11 +18,12 @@ const backupSchema = z.object({
   expenses: z.array(z.record(z.string(), z.unknown())).default([]),
   ledger_entries: z.array(z.record(z.string(), z.unknown())).default([]),
   bank_reconciliations: z.array(z.record(z.string(), z.unknown())).default([]),
+  notifications: z.array(z.record(z.string(), z.unknown())).default([]),
   audit_logs: z.array(z.record(z.string(), z.unknown())).default([]),
   storageFiles: z
     .array(
       z.object({
-        bucket: z.enum(["payment-proofs", "expense-receipts"]),
+        bucket: z.enum(["payment-proofs", "expense-receipts", "bank-statements"]),
         path: z.string().min(1),
         contentType: z.string().min(1),
         base64: z.string(),
@@ -78,6 +79,7 @@ export async function POST(request: Request) {
         expenses: backup.expenses,
         ledger_entries: backup.ledger_entries,
         bank_reconciliations: backup.bank_reconciliations,
+        notifications: backup.notifications,
         audit_logs: backup.audit_logs,
       },
     }

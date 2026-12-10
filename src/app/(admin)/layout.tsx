@@ -1,5 +1,6 @@
 import * as React from "react";
 import { requireAdminContext } from "@/lib/auth/guards";
+import { getUserNotifications } from "@/lib/queries/notifications";
 import { AppShell } from "@/components/layout/app-shell";
 
 export default async function AdminAreaLayout({
@@ -8,6 +9,10 @@ export default async function AdminAreaLayout({
   children: React.ReactNode;
 }) {
   const ctx = await requireAdminContext();
+  const { items: notifications } = await getUserNotifications(
+    ctx.userId,
+    ctx.groupId
+  );
 
   return (
     <AppShell
@@ -17,6 +22,7 @@ export default async function AdminAreaLayout({
       role={ctx.role}
       committeeRole={ctx.committeeRole}
       portal="admin"
+      notifications={notifications}
     >
       {children}
     </AppShell>

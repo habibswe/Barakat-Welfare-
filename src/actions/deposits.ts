@@ -34,6 +34,8 @@ export async function submitDepositForMemberAction(input: {
   targetMemberId: string;
   amount: string;
   depositDate: string;
+  paymentMethod?: "BANK" | "CASH" | "BKASH" | "NAGAD";
+  bankReference?: string;
   note?: string;
 }): Promise<ActionResult> {
   const ctx = await requireSuperAdminContext();
@@ -62,23 +64,38 @@ export async function submitDepositForMemberAction(input: {
     };
   }
 
-  const autoRef = `DEP-${parsed.data.depositDate.replace(/-/g, "")}-${crypto
-    .randomUUID()
-    .slice(0, 6)
-    .toUpperCase()}`;
+  const customRef = parsed.data.bankReference?.trim() ?? "";
+  const effectiveRef =
+    customRef.length >= 2
+      ? customRef
+      : `DEP-${parsed.data.depositDate.replace(/-/g, "")}-${crypto
+          .randomUUID()
+          .slice(0, 6)
+          .toUpperCase()}`;
 
   const supabase = await createSupabaseServerClient();
-  const { data: finalStatus, error } = await supabase.rpc(
-    "submit_deposit_for_member",
-    {
+  let rpcRes = await supabase.rpc("submit_deposit_for_member", {
+    p_group_id: ctx.groupId,
+    p_target_member_id: parsed.data.targetMemberId,
+    p_amount: poishaToDecimalString(depositPoisha),
+    p_deposit_date: parsed.data.depositDate,
+    p_bank_reference: effectiveRef,
+    p_note: parsed.data.note?.trim() || null,
+    p_payment_method: parsed.data.paymentMethod,
+  });
+
+  if (rpcRes.error?.code === "PGRST202") {
+    rpcRes = await supabase.rpc("submit_deposit_for_member", {
       p_group_id: ctx.groupId,
       p_target_member_id: parsed.data.targetMemberId,
       p_amount: poishaToDecimalString(depositPoisha),
       p_deposit_date: parsed.data.depositDate,
-      p_bank_reference: autoRef,
+      p_bank_reference: effectiveRef,
       p_note: parsed.data.note?.trim() || null,
-    }
-  );
+    });
+  }
+
+  const { data: finalStatus, error } = rpcRes;
 
   if (error) {
     return { ok: false, message: error.message };

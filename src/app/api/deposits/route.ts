@@ -81,9 +81,14 @@ export async function POST(request: Request) {
   }
 
   const rawBankRef = formData.get("bankReference");
+  const rawPaymentMethod = formData.get("paymentMethod");
   const parsed = submitDepositSchema.safeParse({
     amount: formData.get("amount"),
     depositDate: formData.get("depositDate"),
+    paymentMethod:
+      typeof rawPaymentMethod === "string" && rawPaymentMethod.trim()
+        ? rawPaymentMethod.trim().toUpperCase()
+        : "BANK",
     bankReference: typeof rawBankRef === "string" ? rawBankRef : "",
     note: formData.get("note") || undefined,
     requestedAllocations: parsedAllocationsInput,
@@ -227,7 +232,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const { data: depositId, error: rpcError } = await supabase.rpc("submit_deposit", {
+  let rpcRes = await supabase.rpc("submit_deposit", {
     p_group_id: ctx.groupId,
     p_amount: poishaToDecimalString(depositPoisha),
     p_deposit_date: parsed.data.depositDate,
@@ -238,7 +243,25 @@ export async function POST(request: Request) {
     p_original_filename: hasFile ? file.name.slice(0, 180) : null,
     p_mime_type: hasFile ? file.type : null,
     p_file_size_bytes: hasFile ? file.size : null,
+    p_payment_method: parsed.data.paymentMethod,
   });
+
+  if (rpcRes.error?.code === "PGRST202") {
+    rpcRes = await supabase.rpc("submit_deposit", {
+      p_group_id: ctx.groupId,
+      p_amount: poishaToDecimalString(depositPoisha),
+      p_deposit_date: parsed.data.depositDate,
+      p_bank_reference: effectiveBankRef,
+      p_note: parsed.data.note ?? null,
+      p_requested_allocations: normalizedAllocations,
+      p_storage_path: storagePath,
+      p_original_filename: hasFile ? file.name.slice(0, 180) : null,
+      p_mime_type: hasFile ? file.type : null,
+      p_file_size_bytes: hasFile ? file.size : null,
+    });
+  }
+
+  const { data: depositId, error: rpcError } = rpcRes;
 
   if (rpcError) {
     // Clean up orphaned private storage object if transactional DB insert failed

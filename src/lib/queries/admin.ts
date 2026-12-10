@@ -136,6 +136,7 @@ export interface BankReconciliationItem {
   ledgerBalancePoisha: number;
   differencePoisha: number;
   notes: string | null;
+  statementPath: string | null;
   reconciledByName: string;
   createdAt: string;
 }
@@ -172,6 +173,10 @@ export async function getReconciliationsForGroup(
       ledgerBalancePoisha: parseBdtToPoisha(row.ledger_balance),
       differencePoisha: parseBdtToPoisha(row.difference),
       notes: row.notes,
+      statementPath:
+        "statement_path" in row && typeof row.statement_path === "string"
+          ? row.statement_path
+          : null,
       reconciledByName: reconciler?.full_name || reconciler?.email || "Admin",
       createdAt: row.created_at,
     };

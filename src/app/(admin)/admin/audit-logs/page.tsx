@@ -86,7 +86,7 @@ export default async function AdminAuditLogsPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+        <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
           {isBn ? "অডিট লগ" : "Audit Logs"}
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -139,11 +139,11 @@ export default async function AdminAuditLogsPage({
             </div>
           ) : (
             <>
-              <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
+              <div className="divide-y divide-slate-200/70 sm:hidden dark:divide-[#1F2937]">
                 {logsResult.items.map((log) => (
                   <div key={log.id} className="space-y-1.5 p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <Badge tone="neutral">
+                      <Badge tone="brand">
                         {translateAuditAction(log.action, lang)}
                       </Badge>
                       <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -174,7 +174,7 @@ export default async function AdminAuditLogsPage({
                       <Th>{isBn ? "বিস্তারিত" : "Details"}</Th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-[#1F2937] dark:bg-[#151A25]">
                     {logsResult.items.map((log) => (
                       <tr key={log.id}>
                         <Td className="whitespace-nowrap text-xs text-slate-600 dark:text-slate-400">
@@ -191,7 +191,7 @@ export default async function AdminAuditLogsPage({
                           ) : null}
                         </Td>
                         <Td>
-                          <Badge tone="neutral">
+                          <Badge tone="brand">
                             {translateAuditAction(log.action, lang)}
                           </Badge>
                         </Td>
@@ -204,7 +204,7 @@ export default async function AdminAuditLogsPage({
                             <summary className="cursor-pointer text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                               {isBn ? "টেকনিক্যাল তথ্য" : "Raw JSON"}
                             </summary>
-                            <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-1.5 font-mono text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                            <pre className="mt-1 overflow-x-auto rounded-xl bg-[#F8F9FC] p-2 font-mono text-[10px] text-slate-500 dark:bg-[#0F131C] dark:text-slate-400">
                               {JSON.stringify(log.metadata)}
                             </pre>
                           </details>

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Eye, EyeOff } from "lucide-react";
 
 interface FieldWrapperProps {
   id: string;
@@ -25,10 +25,12 @@ export function FieldWrapper({
     <div className="space-y-1.5">
       <label
         htmlFor={id}
-        className="block text-sm font-medium text-slate-800 dark:text-slate-200"
+        className="block text-[13px] font-medium text-slate-600 dark:text-slate-300"
       >
         {label}
-        {required ? <span className="ml-0.5 text-rose-600 dark:text-rose-400">*</span> : null}
+        {required ? (
+          <span className="ml-0.5 text-rose-500">*</span>
+        ) : null}
       </label>
       {children}
       {hint && !error ? (
@@ -37,8 +39,13 @@ export function FieldWrapper({
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs text-rose-700 dark:text-rose-400">
-          {error}
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="flex items-center gap-1 text-xs text-rose-500 dark:text-rose-400"
+        >
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+          <span>{error}</span>
         </p>
       ) : null}
     </div>
@@ -46,9 +53,9 @@ export function FieldWrapper({
 }
 
 const baseFieldClasses =
-  "block rounded-2xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#332A92] focus:outline-none focus:ring-2 focus:ring-[#332A92]/15 disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/20 dark:disabled:bg-slate-900 dark:disabled:text-slate-500";
+  "block rounded-xl border border-slate-200 bg-white px-3.5 text-base lg:text-[14.5px] text-slate-900 placeholder:text-slate-400 transition focus:border-[#2E2A85] focus:outline-none focus:ring-4 focus:ring-[#2E2A85]/10 disabled:bg-slate-50 disabled:text-slate-500 read-only:bg-slate-50 read-only:text-slate-500 dark:border-[#1F2937] dark:bg-[#0F131C] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#4F46E5] dark:focus:ring-[#4F46E5]/20 dark:disabled:bg-[#121722] dark:disabled:text-slate-400 dark:read-only:bg-[#121722] dark:read-only:text-slate-400";
 
-const baseInputClasses = `${baseFieldClasses} w-full py-2.5`;
+const baseInputClasses = `${baseFieldClasses} h-11 w-full`;
 
 export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -62,7 +69,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         ref={ref}
         aria-invalid={Boolean(error)}
         className={`${baseInputClasses} ${
-          error ? "border-rose-500 focus:border-rose-600 focus:ring-rose-600/20" : ""
+          error ? "border-rose-500 focus:border-rose-600 focus:ring-rose-500/20" : ""
         } ${className}`}
         {...props}
       />
@@ -85,7 +92,7 @@ export interface AmountInputProps
 }
 
 export const AmountInput = React.forwardRef<HTMLInputElement, AmountInputProps>(
-  function AmountInput({ onValueChange, ...props }, ref) {
+  function AmountInput({ onValueChange, className = "", ...props }, ref) {
     return (
       <Input
         ref={ref}
@@ -93,6 +100,7 @@ export const AmountInput = React.forwardRef<HTMLInputElement, AmountInputProps>(
         inputMode="decimal"
         pattern="[0-9]*\.?[0-9]*"
         autoComplete="off"
+        className={`tabular-nums ${className}`}
         onChange={(e) => onValueChange(sanitizeDecimalAmount(e.target.value))}
         {...props}
       />
@@ -112,14 +120,14 @@ export const PasswordInput = React.forwardRef<
         ref={ref}
         type={visible ? "text" : "password"}
         error={error}
-        className={`pr-10 ${className}`}
+        className={`pr-11 ${className}`}
         {...props}
       />
       <button
         type="button"
         onClick={() => setVisible((prev) => !prev)}
         aria-label={visible ? "Hide password" : "Show password"}
-        className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600 focus:outline-none focus:text-[#332A92]"
+        className="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 transition-colors hover:text-slate-600 focus:text-[#2E2A85] focus:outline-none dark:hover:text-slate-200 dark:focus:text-[#A5B4FC]"
       >
         {visible ? (
           <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -142,8 +150,8 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       <textarea
         ref={ref}
         aria-invalid={Boolean(error)}
-        className={`${baseInputClasses} ${
-          error ? "border-rose-500 focus:border-rose-600 focus:ring-rose-600/20" : ""
+        className={`${baseFieldClasses} w-full py-2.5 ${
+          error ? "border-rose-500 focus:border-rose-600 focus:ring-rose-500/20" : ""
         } ${className}`}
         {...props}
       />
@@ -179,7 +187,13 @@ function extractNodeText(node: React.ReactNode): string {
 function parseSelectOptions(children: React.ReactNode): ParsedOption[] {
   const options: ParsedOption[] = [];
   React.Children.forEach(children, (child) => {
-    if (!React.isValidElement<{ value?: string | number; disabled?: boolean; children?: React.ReactNode }>(child)) {
+    if (
+      !React.isValidElement<{
+        value?: string | number;
+        disabled?: boolean;
+        children?: React.ReactNode;
+      }>(child)
+    ) {
       return;
     }
     if (child.type === React.Fragment) {
@@ -188,7 +202,8 @@ function parseSelectOptions(children: React.ReactNode): ParsedOption[] {
     }
     if (child.type === "option") {
       const label = extractNodeText(child.props.children).trim();
-      const rawValue = child.props.value !== undefined ? String(child.props.value) : label;
+      const rawValue =
+        child.props.value !== undefined ? String(child.props.value) : label;
       options.push({
         value: rawValue,
         label,
@@ -255,7 +270,10 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       const openUp = spaceBelow < 220 && rect.top > 220;
       setMenuRect({
         top: openUp ? rect.top - 6 : rect.bottom + 6,
-        left: Math.min(rect.left, window.innerWidth - Math.max(rect.width, 180) - 8),
+        left: Math.min(
+          rect.left,
+          window.innerWidth - Math.max(rect.width, 180) - 8
+        ),
         width: Math.max(rect.width, 160),
         openUp,
       });
@@ -338,21 +356,21 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
           className={`${baseFieldClasses} flex items-center justify-between gap-2 text-left ${
             hasExplicitWidth ? "" : "w-full"
           } ${
-            hasExplicitHeight ? "py-1.5" : "py-2.5"
-          } pr-3 font-medium text-slate-800 shadow-2xs transition-all hover:border-[#332A92]/40 dark:text-slate-100 dark:hover:border-indigo-500/50 ${
+            hasExplicitHeight ? "" : "h-11"
+          } pr-3 text-base lg:text-[13.5px] font-medium text-slate-800 hover:border-[#2E2A85]/40 dark:text-slate-100 dark:hover:border-[#4F46E5]/60 ${
             open
-              ? "border-[#332A92] ring-2 ring-[#332A92]/15 dark:border-indigo-400"
+              ? "border-[#2E2A85] ring-4 ring-[#2E2A85]/10 dark:border-[#4F46E5] dark:ring-[#4F46E5]/20"
               : ""
           } ${
             error
-              ? "border-rose-500 focus:border-rose-600 focus:ring-rose-600/20"
+              ? "border-rose-500 focus:border-rose-600 focus:ring-rose-500/20"
               : ""
           } ${className}`}
         >
           <span className="truncate">{selectedOption?.label ?? ""}</span>
           <ChevronDown
             className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ${
-              open ? "rotate-180 text-[#332A92] dark:text-indigo-400" : ""
+              open ? "rotate-180 text-[#2E2A85] dark:text-[#A5B4FC]" : ""
             }`}
             aria-hidden="true"
           />
@@ -373,7 +391,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                   minWidth: menuRect.width,
                   maxWidth: "calc(100vw - 16px)",
                 }}
-                className="z-[90] max-h-64 overflow-y-auto rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-[0_12px_32px_-8px_rgba(54,41,183,0.2)] dark:border-slate-700 dark:bg-slate-900"
+                className="z-[90] max-h-64 overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-[0_14px_36px_-10px_rgba(46,42,133,0.22)] dark:border-[#1F2937] dark:bg-[#151A25] dark:shadow-[0_14px_36px_-10px_rgba(0,0,0,0.8)]"
               >
                 {options.map((opt) => {
                   const isSelected = opt.value === currentValue;
@@ -385,15 +403,15 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                       aria-selected={isSelected}
                       disabled={opt.disabled}
                       onClick={() => handleSelect(opt.value)}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                      className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                         isSelected
-                          ? "bg-[#F2F1F9] font-semibold text-[#332A92] dark:bg-indigo-950/70 dark:text-indigo-300"
-                          : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                          ? "bg-[#F1F0FB] font-semibold text-[#2E2A85] dark:bg-[#4F46E5]/15 dark:text-[#C7D2FE]"
+                          : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-[#1B2130]"
                       }`}
                     >
                       <span className="truncate">{opt.label}</span>
                       {isSelected ? (
-                        <Check className="h-4 w-4 shrink-0 text-[#332A92] dark:text-indigo-400" />
+                        <Check className="h-4 w-4 shrink-0 text-[#2E2A85] dark:text-[#A5B4FC]" />
                       ) : null}
                     </button>
                   );

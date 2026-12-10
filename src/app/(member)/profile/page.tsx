@@ -22,12 +22,12 @@ export default async function ProfilePage() {
     .maybeSingle();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          {isBn ? "আপনার প্রোফাইল" : "Your Profile"}
+        <h1 className="text-[22px] font-bold leading-tight text-slate-900 dark:text-white">
+          {isBn ? "আপনার প্রোফাইল" : "Your profile"}
         </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-[13px] leading-snug text-slate-500 dark:text-slate-400">
           {isBn
             ? "আপনার যোগাযোগের তথ্য এবং অ্যাকাউন্টের পাসওয়ার্ড পরিচালনা করুন।"
             : "Manage your contact details and account password."}
@@ -41,6 +41,7 @@ export default async function ProfilePage() {
         initialPhone={ctx.phone}
         initialAddress={profileRow?.address ?? null}
         role={ctx.role}
+        committeeRole={ctx.committeeRole}
         status={ctx.status}
       />
     </div>

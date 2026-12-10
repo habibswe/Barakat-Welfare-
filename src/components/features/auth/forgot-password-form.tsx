@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { ArrowLeft, ShieldAlert } from "lucide-react";
 import { z } from "zod";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Alert } from "@/components/ui/alert";
@@ -67,7 +68,7 @@ export function ForgotPasswordForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
+        <CardTitle className="text-[18px]">
           {isBn ? "পাসওয়ার্ড রিসেট করুন" : "Reset your password"}
         </CardTitle>
         <CardDescription>
@@ -76,7 +77,7 @@ export function ForgotPasswordForm() {
             : "Enter your account email and we will send a password recovery link."}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
         {sent ? (
           <div className="space-y-4">
             <Alert
@@ -94,12 +95,6 @@ export function ForgotPasswordForm() {
                 </>
               )}
             </Alert>
-            <Link
-              href="/login"
-              className="block text-center text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-            >
-              {isBn ? "লগইন পেজে ফিরে যান" : "Return to sign in"}
-            </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -121,11 +116,34 @@ export function ForgotPasswordForm() {
               />
             </FieldWrapper>
 
-            <Button type="submit" className="w-full" isLoading={isSubmitting}>
+            <Button type="submit" pill size="lg" className="w-full" isLoading={isSubmitting}>
               {isBn ? "রিসেট লিংক পাঠান" : "Send recovery link"}
             </Button>
           </form>
         )}
+
+        {/* Username-only account Super Admin notice */}
+        <div className="flex items-start gap-3 rounded-2xl border border-[#2E2A85]/15 bg-[#F1F0FB] p-3.5 text-xs leading-relaxed text-slate-700 dark:border-[#4F46E5]/30 dark:bg-[#4F46E5]/10 dark:text-slate-300">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#2E2A85] dark:text-[#A5B4FC]" />
+          <div>
+            <p className="font-bold text-[#2E2A85] dark:text-[#C7D2FE]">
+              {isBn ? "শুধু ইউজারনেম দিয়ে লগইন করেন?" : "Using a username-only account?"}
+            </p>
+            <p className="mt-0.5">
+              {isBn
+                ? "আপনার অ্যাকাউন্টে ইমেইল যুক্ত না থাকলে পাসওয়ার্ড রিসেট করতে সরাসরি সুপার অ্যাডমিনের সাথে যোগাযোগ করুন।"
+                : "If your account has no email address attached, contact the Super Admin directly to reset your password."}
+            </p>
+          </div>
+        </div>
+
+        <Link
+          href="/login"
+          className="inline-flex w-full items-center justify-center gap-1.5 pt-1 text-xs font-semibold text-[#2E2A85] hover:underline dark:text-[#A5B4FC]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>{isBn ? "লগইন পেজে ফিরে যান" : "Return to sign in"}</span>
+        </Link>
       </CardContent>
     </Card>
   );

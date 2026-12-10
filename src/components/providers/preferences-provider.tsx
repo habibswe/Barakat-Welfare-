@@ -123,7 +123,7 @@ export function ThemeToggleButton({ className = "" }: { className?: string }) {
       onClick={toggleTheme}
       title={label}
       aria-label={label}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white ${className}`}
+      className={`inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-[#1F2937] dark:bg-[#151A25] dark:text-slate-300 dark:hover:bg-[#1B2130] dark:hover:text-white ${className}`}
     >
       {isDark ? (
         <Sun className="h-4 w-4 text-amber-400" />
@@ -138,17 +138,17 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
   const { lang, setLang } = usePreferences();
   return (
     <div
-      className={`inline-flex h-8 items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800 ${className}`}
+      className={`inline-flex h-9 items-center rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-[#1F2937] dark:bg-[#0F131C] ${className}`}
       role="group"
       aria-label="Language switch"
     >
       <button
         type="button"
         onClick={() => setLang("bn")}
-        className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+        className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
           lang === "bn"
-            ? "bg-white text-[#332A92] shadow-xs dark:bg-slate-900 dark:text-indigo-400"
-            : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+            ? "bg-[#2E2A85] text-white shadow-2xs dark:bg-[#4F46E5]"
+            : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         }`}
       >
         বাংলা
@@ -156,10 +156,10 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
       <button
         type="button"
         onClick={() => setLang("en")}
-        className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+        className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
           lang === "en"
-            ? "bg-white text-[#332A92] shadow-xs dark:bg-slate-900 dark:text-indigo-400"
-            : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+            ? "bg-[#2E2A85] text-white shadow-2xs dark:bg-[#4F46E5]"
+            : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         }`}
       >
         EN

@@ -106,6 +106,7 @@ export type Database = {
           notes: string | null
           reconciled_by: string
           statement_date: string
+          statement_path: string | null
         }
         ComputedFields: never
         Insert: {
@@ -118,6 +119,7 @@ export type Database = {
           notes?: string | null
           reconciled_by: string
           statement_date: string
+          statement_path?: string | null
         }
         Update: {
           bank_balance?: number
@@ -129,6 +131,7 @@ export type Database = {
           notes?: string | null
           reconciled_by?: string
           statement_date?: string
+          statement_path?: string | null
         }
         Relationships: [
           {
@@ -305,6 +308,7 @@ export type Database = {
           member_id: string
           normalized_bank_reference: string | null
           note: string | null
+          payment_method: string
           rejection_reason: string | null
           requested_allocations: NonNullable<Json>
           reviewed_at: string | null
@@ -324,6 +328,7 @@ export type Database = {
           member_id: string
           normalized_bank_reference?: never
           note?: string | null
+          payment_method?: string
           rejection_reason?: string | null
           requested_allocations?: NonNullable<Json>
           reviewed_at?: string | null
@@ -342,6 +347,7 @@ export type Database = {
           member_id?: string
           normalized_bank_reference?: never
           note?: string | null
+          payment_method?: string
           rejection_reason?: string | null
           requested_allocations?: NonNullable<Json>
           reviewed_at?: string | null
@@ -667,6 +673,70 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          body_bn: string
+          body_en: string
+          created_at: string
+          group_id: string
+          id: string
+          is_read: boolean
+          link: string | null
+          metadata: NonNullable<Json>
+          read_at: string | null
+          title_bn: string
+          title_en: string
+          type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body_bn: string
+          body_en: string
+          created_at?: string
+          group_id: string
+          id?: string
+          is_read?: boolean
+          link?: string | null
+          metadata?: NonNullable<Json>
+          read_at?: string | null
+          title_bn: string
+          title_en: string
+          type?: string
+          user_id: string
+        }
+        Update: {
+          body_bn?: string
+          body_en?: string
+          created_at?: string
+          group_id?: string
+          id?: string
+          is_read?: boolean
+          link?: string | null
+          metadata?: NonNullable<Json>
+          read_at?: string | null
+          title_bn?: string
+          title_en?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_proofs: {
         Row: {
           bucket_id: string
@@ -843,6 +913,7 @@ export type Database = {
           member_id: string | null
           member_name: string | null
           note: string | null
+          payment_method: string | null
           rejection_reason: string | null
           requested_allocations: Json | null
           reviewed_at: string | null
@@ -993,12 +1064,20 @@ export type Database = {
       }
       record_bank_reconciliation: {
         Args: {
-          p_bank_balance: number
+          p_bank_balance: number | string
           p_group_id: string
-          p_notes?: string
+          p_notes?: string | null
           p_statement_date: string
+          p_statement_path?: string | null
         }
         Returns: string
+      }
+      restore_group_backup: {
+        Args: {
+          p_group_id: string
+          p_payload: Json
+        }
+        Returns: Json
       }
       reject_deposit: {
         Args: { p_deposit_id: string; p_reason: string }
@@ -1023,26 +1102,28 @@ export type Database = {
       }
       submit_deposit: {
         Args: {
-          p_amount: number
+          p_amount: number | string
           p_bank_reference: string
           p_deposit_date: string
-          p_file_size_bytes?: number
+          p_file_size_bytes?: number | null
           p_group_id: string
-          p_mime_type?: string
-          p_note: string
-          p_original_filename?: string
+          p_mime_type?: string | null
+          p_note: string | null
+          p_original_filename?: string | null
+          p_payment_method?: string
           p_requested_allocations: Json
-          p_storage_path?: string
+          p_storage_path?: string | null
         }
         Returns: string
       }
       submit_deposit_for_member: {
         Args: {
-          p_amount: number
+          p_amount: number | string
           p_bank_reference: string
           p_deposit_date: string
           p_group_id: string
-          p_note?: string
+          p_note?: string | null
+          p_payment_method?: string
           p_target_member_id: string
         }
         Returns: string

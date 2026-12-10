@@ -1,15 +1,24 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDownLeft, ArrowUpRight, Calendar, Receipt, Tag, User } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ExternalLink,
+  Receipt,
+  Search,
+  X,
+} from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { Badge } from "@/components/ui/badge";
+import { Badge, statusToBadgeTone } from "@/components/ui/badge";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input, Select } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination";
-import { TableContainer, Td, Th } from "@/components/ui/table";
-import { TableFilterBar, type FilterOption } from "@/components/ui/table-filter-bar";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import type { FilterOption } from "@/components/ui/table-filter-bar";
 import { formatDhakaDate } from "@/lib/finance/dates";
 import { formatBdt, formatLocalizedNumber } from "@/lib/finance/money";
 import {
@@ -18,11 +27,18 @@ import {
   translateLedgerEntryType,
 } from "@/lib/i18n/labels";
 import type { ExpenseItem } from "@/lib/queries/admin";
-import type { LedgerTransactionItem, PaginatedResult } from "@/lib/queries/financial";
+import type {
+  LedgerTransactionItem,
+  PaginatedResult,
+} from "@/lib/queries/financial";
 
 interface TransactionsViewProps {
   ledgerResult: PaginatedResult<LedgerTransactionItem>;
   expensesResult: PaginatedResult<ExpenseItem>;
+  totalInPoisha: number;
+  totalOutPoisha: number;
+  initialSearch: string;
+  initialType: string;
   ledgerPrevHref?: string;
   ledgerNextHref?: string;
   expensePrevHref?: string;
@@ -30,7 +46,10 @@ interface TransactionsViewProps {
   filterOptions: FilterOption[];
 }
 
-function groupByDate<T>(items: T[], getDate: (item: T) => string): Array<[string, T[]]> {
+function groupByDate<T>(
+  items: T[],
+  getDate: (item: T) => string
+): Array<[string, T[]]> {
   const map = new Map<string, T[]>();
   for (const item of items) {
     const key = getDate(item);
@@ -47,17 +66,28 @@ function groupByDate<T>(items: T[], getDate: (item: T) => string): Array<[string
 export function TransactionsView({
   ledgerResult,
   expensesResult,
+  totalInPoisha,
+  totalOutPoisha,
+  initialSearch,
+  initialType,
   ledgerPrevHref,
   ledgerNextHref,
   expensePrevHref,
   expenseNextHref,
   filterOptions,
 }: TransactionsViewProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { lang } = usePreferences();
   const isBn = lang === "bn";
-  const [mobileTab, setMobileTab] = React.useState<"ledger" | "expenses">("ledger");
-  const [selectedLedger, setSelectedLedger] = React.useState<LedgerTransactionItem | null>(null);
-  const [selectedExpense, setSelectedExpense] = React.useState<ExpenseItem | null>(null);
+
+  const [tab, setTab] = React.useState<"ledger" | "expenses">("ledger");
+  const [query, setQuery] = React.useState(initialSearch);
+  const [selectedLedger, setSelectedLedger] =
+    React.useState<LedgerTransactionItem | null>(null);
+  const [selectedExpense, setSelectedExpense] =
+    React.useState<ExpenseItem | null>(null);
 
   const groupedLedger = React.useMemo(
     () => groupByDate(ledgerResult.items, (item) => item.effectiveDate),
@@ -69,77 +99,152 @@ export function TransactionsView({
     [expensesResult.items]
   );
 
+  function pushFilters(nextQuery: string, nextType: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    const trimmed = nextQuery.trim();
+    if (trimmed) {
+      params.set("q", trimmed);
+    } else {
+      params.delete("q");
+    }
+    if (nextType && nextType !== "ALL") {
+      params.set("type", nextType);
+    } else {
+      params.delete("type");
+    }
+    params.delete("lPage");
+    params.delete("ePage");
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-slate-100">
-          {isBn ? "আর্থিক লেনদেন" : "Financial Transactions"}
+        <h1 className="text-[22px] font-bold leading-tight text-slate-900 dark:text-white">
+          {isBn ? "আর্থিক লেনদেন" : "Financial transactions"}
         </h1>
-        <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-[13px] leading-snug text-slate-500 dark:text-slate-400">
           {isBn
             ? "অনুমোদিত জমা, খরচ এবং রিভার্সালের অপরিবর্তনীয় খতিয়ান।"
-            : "Immutable ledger of all approved inflows, expenses, and reversals."}
+            : "Immutable ledger of approved deposits, expenses and reversals."}
         </p>
       </div>
 
-      <React.Suspense fallback={null}>
-        <TableFilterBar
-          searchPlaceholder={
-            isBn ? "বিবরণ বা খাত খুঁজুন..." : "Search description or category..."
-          }
-          searchParam="q"
-          selectParam="type"
-          selectLabel={isBn ? "খতিয়ানের ধরন" : "Ledger Type"}
-          selectOptions={filterOptions}
-          resetPageParams={["lPage", "ePage"]}
-        />
-      </React.Suspense>
-
-      {/* Mobile Segmented Pill Tabs */}
-      <div className="flex rounded-full bg-[#F2F1F9] p-1 sm:hidden dark:bg-slate-900">
-        <button
-          type="button"
-          onClick={() => setMobileTab("ledger")}
-          className={`flex-1 rounded-full px-3 py-2 text-xs font-semibold transition-all ${
-            mobileTab === "ledger"
-              ? "bg-[#332A92] text-white shadow-sm"
-              : "text-slate-600 dark:text-slate-400"
-          }`}
+      {/* Prototype Filter Card + Total In / Total Out Strip */}
+      <Card className="space-y-3 p-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            pushFilters(query, initialType);
+          }}
+          className="grid gap-3 sm:grid-cols-12"
         >
-          {isBn ? "খতিয়ান" : "Ledger"} ({formatLocalizedNumber(ledgerResult.totalCount, lang)})
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab("expenses")}
-          className={`flex-1 rounded-full px-3 py-2 text-xs font-semibold transition-all ${
-            mobileTab === "expenses"
-              ? "bg-[#332A92] text-white shadow-sm"
-              : "text-slate-600 dark:text-slate-400"
-          }`}
-        >
-          {isBn ? "খরচসমূহ" : "Expenses"} ({formatLocalizedNumber(expensesResult.totalCount, lang)})
-        </button>
-      </div>
-
-      {/* Mobile Date-Grouped Ledger Feed */}
-      <div className={`space-y-4 sm:hidden ${mobileTab === "ledger" ? "block" : "hidden"}`}>
-        {ledgerResult.items.length === 0 ? (
-          <Card>
-            <EmptyState
-              title={isBn ? "কোনো লেনদেন পাওয়া যায়নি" : "No ledger transactions found"}
-              description={
-                isBn ? "সার্চ বা ফিল্টার পরিবর্তন করে দেখুন।" : "Try clearing your search or type filter."
+          <div className="relative sm:col-span-7">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={
+                isBn
+                  ? "বিবরণ বা খাত খুঁজুন..."
+                  : "Search description or category..."
               }
+              className="pr-10 pl-10"
+              aria-label={isBn ? "লেনদেন খুঁজুন" : "Search transactions"}
             />
-          </Card>
+            {query ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQuery("");
+                  pushFilters("", initialType);
+                }}
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : null}
+          </div>
+
+          <div className="sm:col-span-5">
+            <Select
+              value={initialType}
+              onChange={(e) => pushFilters(query, e.target.value)}
+              aria-label={isBn ? "খতিয়ানের ধরন" : "Ledger type"}
+            >
+              <option value="ALL">
+                {isBn ? "খতিয়ানের ধরন: সকল" : "Ledger type: All"}
+              </option>
+              {filterOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </form>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-100 px-3.5 py-2 text-[12px] tabular-nums dark:bg-[#1B2130]">
+          <span className="text-slate-500 dark:text-slate-400">
+            {isBn ? "মোট আগত" : "Total in"}:{" "}
+            <b className="text-emerald-500">
+              {formatBdt(totalInPoisha, { locale: lang })}
+            </b>
+          </span>
+          <span className="text-slate-500 dark:text-slate-400">
+            {isBn ? "মোট বহির্গামী" : "Total out"}:{" "}
+            <b className="text-rose-500">
+              {formatBdt(totalOutPoisha, { locale: lang })}
+            </b>
+          </span>
+        </div>
+      </Card>
+
+      {/* Segmented Tabs: Ledger vs Expenses */}
+      <SegmentedControl
+        fullWidth
+        value={tab}
+        onChange={setTab}
+        options={[
+          {
+            value: "ledger",
+            label: `${isBn ? "খতিয়ান" : "Ledger"} (${formatLocalizedNumber(
+              ledgerResult.totalCount,
+              lang
+            )})`,
+          },
+          {
+            value: "expenses",
+            label: `${isBn ? "খরচসমূহ" : "Expenses"} (${formatLocalizedNumber(
+              expensesResult.totalCount,
+              lang
+            )})`,
+          },
+        ]}
+      />
+
+      {/* Tab 1: Date-Grouped Immutable Ledger Cards */}
+      {tab === "ledger" ? (
+        ledgerResult.items.length === 0 ? (
+          <EmptyState
+            icon={<Search className="h-4 w-4" />}
+            title={isBn ? "কোনো এন্ট্রি পাওয়া যায়নি" : "No entries found"}
+            description={
+              isBn
+                ? "অন্য শব্দ বা ধরন দিয়ে খুঁজে দেখুন।"
+                : "Try a different search keyword or ledger type."
+            }
+          />
         ) : (
-          <>
+          <div className="space-y-4">
             {groupedLedger.map(([dateKey, entries]) => (
               <div key={dateKey} className="space-y-2">
-                <p className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <p className="px-0.5 text-[12.5px] font-bold text-slate-500 tabular-nums dark:text-slate-400">
                   {formatDhakaDate(dateKey, lang)}
                 </p>
-                <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_-2px_rgba(15,23,42,0.04)] dark:divide-slate-800/80 dark:border-slate-800 dark:bg-slate-900">
+                <div className="grid gap-2.5 lg:grid-cols-2">
                   {entries.map((entry) => {
                     const isCredit = entry.direction === "CREDIT";
                     return (
@@ -147,39 +252,35 @@ export function TransactionsView({
                         key={entry.id}
                         type="button"
                         onClick={() => setSelectedLedger(entry)}
-                        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors active:bg-slate-50 dark:active:bg-slate-800/60"
+                        className="flex w-full items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04),0_10px_28px_-16px_rgba(46,42,133,0.18)] transition hover:border-[#2E2A85]/30 active:scale-[0.99] dark:border-[#1F2937] dark:bg-[#151A25] dark:shadow-[0_10px_28px_-16px_rgba(0,0,0,0.7)]"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                              isCredit
-                                ? "bg-[#F2F1F9] text-[#332A92] dark:bg-indigo-950/60 dark:text-indigo-300"
-                                : "bg-[#FFF0F3] text-[#FF4267] dark:bg-rose-950/60 dark:text-rose-300"
-                            }`}
-                          >
-                            {isCredit ? (
-                              <ArrowDownLeft className="h-4 w-4" />
-                            ) : (
-                              <ArrowUpRight className="h-4 w-4" />
-                            )}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                              {entry.description}
-                            </p>
-                            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                              {translateLedgerEntryType(entry.entryType, lang)}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`shrink-0 text-sm font-bold tabular-nums ${
+                        <div
+                          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
                             isCredit
-                              ? "text-[#332A92] dark:text-indigo-400"
-                              : "text-[#FF4267] dark:text-rose-400"
+                              ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"
+                              : "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300"
                           }`}
                         >
-                          {isCredit ? "+" : "-"}
+                          {isCredit ? (
+                            <ArrowDownLeft className="h-[18px] w-[18px]" />
+                          ) : (
+                            <ArrowUpRight className="h-[18px] w-[18px]" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13.5px] font-semibold text-slate-900 dark:text-white">
+                            {entry.description}
+                          </p>
+                          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                            {translateLedgerEntryType(entry.entryType, lang)}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 text-[14px] font-bold tabular-nums ${
+                            isCredit ? "text-emerald-500" : "text-rose-500"
+                          }`}
+                        >
+                          {isCredit ? "+" : "−"}
                           {formatBdt(entry.amountPoisha, { locale: lang })}
                         </span>
                       </button>
@@ -188,373 +289,226 @@ export function TransactionsView({
                 </div>
               </div>
             ))}
-            <PaginationControls
-              page={ledgerResult.page}
-              pageSize={ledgerResult.pageSize}
-              totalCount={ledgerResult.totalCount}
-              prevHref={ledgerPrevHref}
-              nextHref={ledgerNextHref}
-            />
-          </>
-        )}
-      </div>
 
-      {/* Mobile Date-Grouped Expenses Feed */}
-      <div className={`space-y-4 sm:hidden ${mobileTab === "expenses" ? "block" : "hidden"}`}>
-        {expensesResult.items.length === 0 ? (
-          <Card>
-            <EmptyState
-              title={isBn ? "কোনো খরচ পাওয়া যায়নি" : "No expenses found"}
-              description={
-                isBn ? "সার্চ পরিবর্তন করে দেখুন।" : "Try clearing your search or check back later."
-              }
+            <Card className="overflow-hidden">
+              <PaginationControls
+                page={ledgerResult.page}
+                pageSize={ledgerResult.pageSize}
+                totalCount={ledgerResult.totalCount}
+                prevHref={ledgerPrevHref}
+                nextHref={ledgerNextHref}
+              />
+            </Card>
+          </div>
+        )
+      ) : expensesResult.items.length === 0 ? (
+        <EmptyState
+          icon={<Receipt className="h-4 w-4" />}
+          title={isBn ? "এখনো কোনো খরচ নেই" : "No expenses yet"}
+          description={
+            isBn
+              ? "সোসাইটির কোনো খরচ রেকর্ড হলে এখানে দেখা যাবে।"
+              : "Society expenses will appear here once recorded."
+          }
+        />
+      ) : (
+        <div className="space-y-4">
+          {groupedExpenses.map(([dateKey, items]) => (
+            <div key={dateKey} className="space-y-2">
+              <p className="px-0.5 text-[12.5px] font-bold text-slate-500 tabular-nums dark:text-slate-400">
+                {formatDhakaDate(dateKey, lang)}
+              </p>
+              <div className="grid gap-2.5 lg:grid-cols-2">
+                {items.map((exp) => {
+                  const isReversed = exp.status === "REVERSED";
+                  return (
+                    <button
+                      key={exp.id}
+                      type="button"
+                      onClick={() => setSelectedExpense(exp)}
+                      className="flex w-full items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04),0_10px_28px_-16px_rgba(46,42,133,0.18)] transition hover:border-[#2E2A85]/30 active:scale-[0.99] dark:border-[#1F2937] dark:bg-[#151A25] dark:shadow-[0_10px_28px_-16px_rgba(0,0,0,0.7)]"
+                    >
+                      <div
+                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                          isReversed
+                            ? "bg-slate-100 text-slate-500 dark:bg-[#1B2130] dark:text-slate-400"
+                            : "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300"
+                        }`}
+                      >
+                        <Receipt className="h-[18px] w-[18px]" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-[13.5px] font-semibold text-slate-900 dark:text-white">
+                            {exp.description}
+                          </p>
+                          {isReversed ? (
+                            <Badge tone="danger">
+                              {translateExpenseStatus(exp.status, lang)}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                          {translateExpenseCategory(exp.category, lang)}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 text-[14px] font-bold tabular-nums ${
+                          isReversed
+                            ? "text-slate-400 line-through"
+                            : "text-rose-500"
+                        }`}
+                      >
+                        −{formatBdt(exp.amountPoisha, { locale: lang })}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          <Card className="overflow-hidden">
+            <PaginationControls
+              page={expensesResult.page}
+              pageSize={expensesResult.pageSize}
+              totalCount={expensesResult.totalCount}
+              prevHref={expensePrevHref}
+              nextHref={expenseNextHref}
             />
           </Card>
-        ) : (
-          <>
-            {groupedExpenses.map(([dateKey, items]) => (
-              <div key={dateKey} className="space-y-2">
-                <p className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {formatDhakaDate(dateKey, lang)}
-                </p>
-                <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_-2px_rgba(15,23,42,0.04)] dark:divide-slate-800/80 dark:border-slate-800 dark:bg-slate-900">
-                  {items.map((exp) => {
-                    const isReversed = exp.status === "REVERSED";
-                    return (
-                      <button
-                        key={exp.id}
-                        type="button"
-                        onClick={() => setSelectedExpense(exp)}
-                        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors active:bg-slate-50 dark:active:bg-slate-800/60"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                              isReversed
-                                ? "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                                : "bg-[#FFF0F3] text-[#FF4267] dark:bg-rose-950/60 dark:text-rose-300"
-                            }`}
-                          >
-                            <Receipt className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                {exp.description}
-                              </p>
-                              {isReversed ? (
-                                <Badge tone="danger">
-                                  {translateExpenseStatus(exp.status, lang)}
-                                </Badge>
-                              ) : null}
-                            </div>
-                            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                              {translateExpenseCategory(exp.category, lang)}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`shrink-0 text-sm font-bold tabular-nums ${
-                            isReversed
-                              ? "text-slate-400 line-through"
-                              : "text-[#FF4267] dark:text-rose-400"
-                          }`}
-                        >
-                          -{formatBdt(exp.amountPoisha, { locale: lang })}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-            <PaginationControls
-              page={expensesResult.page}
-              pageSize={expensesResult.pageSize}
-              totalCount={expensesResult.totalCount}
-              prevHref={expensePrevHref}
-              nextHref={expenseNextHref}
-            />
-          </>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Desktop Ledger Table */}
-      <Card className="hidden sm:block">
-        <CardHeader>
-          <CardTitle>{isBn ? "যাচাইকৃত খতিয়ান এন্ট্রি" : "Verified Ledger Entries"}</CardTitle>
-          <CardDescription>
-            {isBn
-              ? `মোট ${formatLocalizedNumber(ledgerResult.totalCount, lang)}টি এন্ট্রি`
-              : `Showing ${ledgerResult.totalCount} ${
-                  ledgerResult.totalCount === 1 ? "entry" : "entries"
-                }.`}
-          </CardDescription>
-        </CardHeader>
-        {ledgerResult.items.length === 0 ? (
-          <EmptyState
-            title={isBn ? "কোনো লেনদেন পাওয়া যায়নি" : "No ledger transactions found"}
-            description={
-              isBn ? "সার্চ বা ফিল্টার পরিবর্তন করে দেখুন।" : "Try clearing your search or type filter."
-            }
-          />
-        ) : (
-          <>
-            <TableContainer>
-              <thead>
-                <tr>
-                  <Th>{isBn ? "তারিখ" : "Date"}</Th>
-                  <Th>{isBn ? "ধরন" : "Type"}</Th>
-                  <Th>{isBn ? "বিবরণ" : "Description"}</Th>
-                  <Th className="text-right">{isBn ? "পরিমাণ" : "Amount"}</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {ledgerResult.items.map((entry) => (
-                  <tr key={entry.id}>
-                    <Td className="whitespace-nowrap">
-                      {formatDhakaDate(entry.effectiveDate, lang)}
-                    </Td>
-                    <Td>
-                      <Badge tone={entry.direction === "CREDIT" ? "success" : "danger"}>
-                        {translateLedgerEntryType(entry.entryType, lang)}
-                      </Badge>
-                    </Td>
-                    <Td>{entry.description}</Td>
-                    <Td
-                      className={`text-right font-semibold tabular-nums ${
-                        entry.direction === "CREDIT"
-                          ? "text-emerald-700 dark:text-emerald-400"
-                          : "text-rose-700 dark:text-rose-400"
-                      }`}
-                    >
-                      {entry.direction === "CREDIT" ? "+" : "-"}
-                      {formatBdt(entry.amountPoisha, { locale: lang })}
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </TableContainer>
-            <PaginationControls
-              page={ledgerResult.page}
-              pageSize={ledgerResult.pageSize}
-              totalCount={ledgerResult.totalCount}
-              prevHref={ledgerPrevHref}
-              nextHref={ledgerNextHref}
-            />
-          </>
-        )}
-      </Card>
-
-      {/* Desktop Expenses Table */}
-      <Card className="hidden sm:block">
-        <CardHeader>
-          <CardTitle>{isBn ? "গ্রুপের খরচসমূহ" : "Group Expenses"}</CardTitle>
-          <CardDescription>
-            {isBn
-              ? `মোট ${formatLocalizedNumber(expensesResult.totalCount, lang)}টি খরচ`
-              : `Showing ${expensesResult.totalCount} ${
-                  expensesResult.totalCount === 1 ? "expense" : "expenses"
-                }.`}
-          </CardDescription>
-        </CardHeader>
-        {expensesResult.items.length === 0 ? (
-          <EmptyState
-            title={isBn ? "কোনো খরচ পাওয়া যায়নি" : "No expenses found"}
-            description={
-              isBn ? "সার্চ পরিবর্তন করে দেখুন।" : "Try clearing your search or check back later."
-            }
-          />
-        ) : (
-          <>
-            <TableContainer>
-              <thead>
-                <tr>
-                  <Th>{isBn ? "তারিখ" : "Date"}</Th>
-                  <Th>{isBn ? "খাত" : "Category"}</Th>
-                  <Th>{isBn ? "বিবরণ" : "Description"}</Th>
-                  <Th>{isBn ? "অবস্থা" : "Status"}</Th>
-                  <Th className="text-right">{isBn ? "পরিমাণ" : "Amount"}</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {expensesResult.items.map((exp) => (
-                  <tr key={exp.id}>
-                    <Td className="whitespace-nowrap">
-                      {formatDhakaDate(exp.expenseDate, lang)}
-                    </Td>
-                    <Td className="font-medium">{translateExpenseCategory(exp.category, lang)}</Td>
-                    <Td>
-                      <p>{exp.description}</p>
-                      {exp.reversalReason ? (
-                        <p className="text-xs text-rose-600 dark:text-rose-400">
-                          {isBn ? "রিভার্সালের কারণ:" : "Reversal:"} {exp.reversalReason}
-                        </p>
-                      ) : null}
-                    </Td>
-                    <Td>
-                      <Badge tone={exp.status === "POSTED" ? "neutral" : "danger"}>
-                        {translateExpenseStatus(exp.status, lang)}
-                      </Badge>
-                    </Td>
-                    <Td className="text-right font-semibold tabular-nums">
-                      {formatBdt(exp.amountPoisha, { locale: lang })}
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </TableContainer>
-            <PaginationControls
-              page={expensesResult.page}
-              pageSize={expensesResult.pageSize}
-              totalCount={expensesResult.totalCount}
-              prevHref={expensePrevHref}
-              nextHref={expenseNextHref}
-            />
-          </>
-        )}
-      </Card>
-
-      {/* Ledger Entry Detail BottomSheet */}
+      {/* Ledger Entry Detail Sheet / Modal */}
       <BottomSheet
         open={Boolean(selectedLedger)}
         onClose={() => setSelectedLedger(null)}
-        title={isBn ? "লেনদেনের বিবরণ" : "Transaction Details"}
-        subtitle={
-          selectedLedger ? translateLedgerEntryType(selectedLedger.entryType, lang) : undefined
-        }
+        title={isBn ? "লেনদেনের বিবরণ" : "Transaction details"}
       >
         {selectedLedger ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
-              <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {isBn ? "পরিমাণ" : "Amount"}
-                </p>
-                <p
-                  className={`mt-0.5 text-2xl font-bold tabular-nums ${
-                    selectedLedger.direction === "CREDIT"
-                      ? "text-emerald-700 dark:text-emerald-400"
-                      : "text-rose-700 dark:text-rose-400"
-                  }`}
-                >
-                  {selectedLedger.direction === "CREDIT" ? "+" : "-"}
-                  {formatBdt(selectedLedger.amountPoisha, { locale: lang })}
-                </p>
-              </div>
-              <Badge tone={selectedLedger.direction === "CREDIT" ? "success" : "danger"}>
-                {selectedLedger.direction === "CREDIT"
-                  ? isBn
-                    ? "জমা"
-                    : "Credit"
-                  : isBn
-                    ? "খরচ"
-                    : "Debit"}
-              </Badge>
+          <div>
+            <div className="mb-4 text-center">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isBn ? "পরিমাণ" : "Amount"}
+              </p>
+              <p
+                className={`mt-0.5 text-[30px] font-bold tabular-nums ${
+                  selectedLedger.direction === "CREDIT"
+                    ? "text-emerald-500"
+                    : "text-rose-500"
+                }`}
+              >
+                {selectedLedger.direction === "CREDIT" ? "+" : "−"}
+                {formatBdt(selectedLedger.amountPoisha, { locale: lang })}
+              </p>
             </div>
 
-            <div className="space-y-3 rounded-2xl border border-slate-100 p-4 text-sm dark:border-slate-800">
-              <div className="flex items-center justify-between gap-4">
-                <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                  <Calendar className="h-4 w-4" />
-                  {isBn ? "তারিখ" : "Date"}
-                </span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">
-                  {formatDhakaDate(selectedLedger.effectiveDate, lang)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                  <Tag className="h-4 w-4" />
-                  {isBn ? "ধরন" : "Type"}
-                </span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">
-                  {translateLedgerEntryType(selectedLedger.entryType, lang)}
-                </span>
-              </div>
-              <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {isBn ? "বিবরণ" : "Description"}
-                </p>
-                <p className="mt-1 text-sm text-slate-900 dark:text-slate-100">
-                  {selectedLedger.description}
-                </p>
-              </div>
+            <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 dark:divide-[#1F2937] dark:border-[#1F2937]">
+              {[
+                [
+                  isBn ? "তারিখ" : "Date",
+                  formatDhakaDate(selectedLedger.effectiveDate, lang),
+                ],
+                [
+                  isBn ? "খাত" : "Category",
+                  translateLedgerEntryType(selectedLedger.entryType, lang),
+                ],
+                [isBn ? "বিবরণ" : "Description", selectedLedger.description],
+                [
+                  isBn ? "অবস্থা" : "Status",
+                  isBn ? "যাচাইকৃত ও অনুমোদিত" : "Verified & approved",
+                ],
+              ].map(([label, val]) => (
+                <div
+                  key={label}
+                  className="flex items-start justify-between gap-3 px-4 py-3"
+                >
+                  <span className="shrink-0 text-[12.5px] text-slate-500 dark:text-slate-400">
+                    {label}
+                  </span>
+                  <span className="text-right text-[13px] font-semibold text-slate-900 dark:text-white">
+                    {val}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         ) : null}
       </BottomSheet>
 
-      {/* Expense Detail BottomSheet */}
+      {/* Expense Detail Sheet / Modal */}
       <BottomSheet
         open={Boolean(selectedExpense)}
         onClose={() => setSelectedExpense(null)}
-        title={isBn ? "খরচের বিবরণ" : "Expense Details"}
-        subtitle={
-          selectedExpense ? translateExpenseCategory(selectedExpense.category, lang) : undefined
-        }
+        title={isBn ? "খরচের বিবরণ" : "Expense details"}
       >
         {selectedExpense ? (
           <div className="space-y-4">
-            <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
-              <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {isBn ? "পরিমাণ" : "Amount"}
-                </p>
-                <p className="mt-0.5 text-2xl font-bold text-rose-700 tabular-nums dark:text-rose-400">
-                  -{formatBdt(selectedExpense.amountPoisha, { locale: lang })}
-                </p>
+            <div className="text-center">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isBn ? "খরচের পরিমাণ" : "Expense amount"}
+              </p>
+              <p className="mt-0.5 text-[30px] font-bold text-rose-500 tabular-nums">
+                −{formatBdt(selectedExpense.amountPoisha, { locale: lang })}
+              </p>
+              <div className="mt-1">
+                <Badge tone={statusToBadgeTone(selectedExpense.status)}>
+                  {translateExpenseStatus(selectedExpense.status, lang)}
+                </Badge>
               </div>
-              <Badge tone={selectedExpense.status === "POSTED" ? "neutral" : "danger"}>
-                {translateExpenseStatus(selectedExpense.status, lang)}
-              </Badge>
             </div>
 
-            <div className="space-y-3 rounded-2xl border border-slate-100 p-4 text-sm dark:border-slate-800">
-              <div className="flex items-center justify-between gap-4">
-                <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                  <Calendar className="h-4 w-4" />
-                  {isBn ? "তারিখ" : "Date"}
-                </span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">
-                  {formatDhakaDate(selectedExpense.expenseDate, lang)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                  <Tag className="h-4 w-4" />
-                  {isBn ? "খাত" : "Category"}
-                </span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">
-                  {translateExpenseCategory(selectedExpense.category, lang)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                  <User className="h-4 w-4" />
-                  {isBn ? "এন্ট্রি দিয়েছেন" : "Recorded By"}
-                </span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">
-                  {selectedExpense.createdByName}
-                </span>
-              </div>
-              <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {isBn ? "বিবরণ" : "Description"}
-                </p>
-                <p className="mt-1 text-sm text-slate-900 dark:text-slate-100">
-                  {selectedExpense.description}
-                </p>
-              </div>
-              {selectedExpense.reversalReason ? (
-                <div className="rounded-xl bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
-                  <p className="font-semibold">
-                    {isBn ? "রিভার্সালের কারণ" : "Reversal Reason"}
-                  </p>
-                  <p className="mt-0.5">{selectedExpense.reversalReason}</p>
+            <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 dark:divide-[#1F2937] dark:border-[#1F2937]">
+              {[
+                [
+                  isBn ? "তারিখ" : "Date",
+                  formatDhakaDate(selectedExpense.expenseDate, lang),
+                ],
+                [
+                  isBn ? "খাত" : "Category",
+                  translateExpenseCategory(selectedExpense.category, lang),
+                ],
+                [
+                  isBn ? "এন্ট্রি দিয়েছেন" : "Recorded by",
+                  selectedExpense.createdByName,
+                ],
+                [isBn ? "বিবরণ" : "Description", selectedExpense.description],
+              ].map(([label, val]) => (
+                <div
+                  key={label}
+                  className="flex items-start justify-between gap-3 px-4 py-3"
+                >
+                  <span className="shrink-0 text-[12.5px] text-slate-500 dark:text-slate-400">
+                    {label}
+                  </span>
+                  <span className="text-right text-[13px] font-semibold text-slate-900 dark:text-white">
+                    {val}
+                  </span>
                 </div>
-              ) : null}
+              ))}
             </div>
+
+            {selectedExpense.receiptPath ? (
+              <a
+                href={`/api/expenses/${selectedExpense.id}/receipt`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#EEEDFB] text-[13.5px] font-bold text-[#2E2A85] ring-1 ring-[#2E2A85]/10 transition hover:bg-[#E3E1F8] dark:bg-[#4F46E5]/15 dark:text-[#C7D2FE]"
+              >
+                <ExternalLink className="h-4 w-4" />
+                <span>{isBn ? "ভাউচার / রসিদ দেখুন" : "View voucher / receipt"}</span>
+              </a>
+            ) : null}
+
+            {selectedExpense.reversalReason ? (
+              <div className="rounded-2xl bg-rose-50 p-3.5 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-200">
+                <p className="font-bold">
+                  {isBn ? "রিভার্সালের কারণ" : "Reversal reason"}
+                </p>
+                <p className="mt-0.5">{selectedExpense.reversalReason}</p>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </BottomSheet>

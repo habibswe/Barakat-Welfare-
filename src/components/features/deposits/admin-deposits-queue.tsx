@@ -2,7 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Eye, PlusCircle, Search, X } from "lucide-react";
+import {
+  CheckCircle2,
+  Eye,
+  PlusCircle,
+  Search,
+  X,
+  XCircle,
+} from "lucide-react";
 import {
   approveDepositAction,
   rejectDepositAction,
@@ -10,14 +17,17 @@ import {
 } from "@/actions/deposits";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Badge, statusToBadgeTone } from "@/components/ui/badge";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AmountInput, FieldWrapper, Input, Select, Textarea } from "@/components/ui/input";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { PaginationControls } from "@/components/ui/pagination";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate, formatMonthShort } from "@/lib/finance/dates";
 import { formatBdt, formatLocalizedNumber } from "@/lib/finance/money";
@@ -25,6 +35,7 @@ import { translateFeedback } from "@/lib/i18n/feedback";
 import { translateDepositStatus } from "@/lib/i18n/labels";
 import { slicePage } from "@/lib/pagination";
 import type { DepositSummaryItem } from "@/lib/queries/financial";
+import { formatPaymentMethodLabel } from "@/types/domain";
 
 interface ProofPreviewState {
   depositId: string;
@@ -207,23 +218,12 @@ export function AdminDepositsQueue({
     setProxyAlert(null);
     setSubmittingProxy(true);
     try {
-      const methodLabel =
-        proxyMethod === "BANK"
-          ? "Bank Transfer"
-          : proxyMethod === "CASH"
-          ? "Cash"
-          : proxyMethod === "BKASH"
-          ? "bKash"
-          : "Nagad";
-      const combinedNote = proxyNote.trim()
-        ? `[${methodLabel}] ${proxyNote.trim()}`
-        : `[${methodLabel}]`;
-
       const res = await submitDepositForMemberAction({
         targetMemberId: proxyMemberId,
         amount: proxyAmount.trim(),
         depositDate: proxyDate,
-        note: combinedNote,
+        paymentMethod: proxyMethod,
+        note: proxyNote.trim() || undefined,
       });
 
       setProxyAlert({
@@ -245,7 +245,7 @@ export function AdminDepositsQueue({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <PlusCircle className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+              <PlusCircle className="h-4 w-4 text-[#2E2A85] dark:text-[#A5B4FC]" />
               {isBn
                 ? "সদস্যের পক্ষে জমা এন্ট্রি (সুপার অ্যাডমিন)"
                 : "Record Deposit for Member (Super Admin)"}
@@ -420,34 +420,27 @@ export function AdminDepositsQueue({
                 aria-label="Search deposits"
               />
             </div>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                pill
-                variant={filter === "PENDING" ? "primary" : "secondary"}
-                onClick={() => {
-                  setFilter("PENDING");
-                  setPage(1);
-                }}
-              >
-                {isBn
-                  ? `অপেক্ষমাণ (${formatLocalizedNumber(pendingCount, lang)})`
-                  : `Pending (${pendingCount})`}
-              </Button>
-              <Button
-                size="sm"
-                pill
-                variant={filter === "ALL" ? "primary" : "secondary"}
-                onClick={() => {
-                  setFilter("ALL");
-                  setPage(1);
-                }}
-              >
-                {isBn
-                  ? `সকল (${formatLocalizedNumber(deposits.length, lang)})`
-                  : `All (${deposits.length})`}
-              </Button>
-            </div>
+            <SegmentedControl
+              value={filter}
+              onChange={(nextVal) => {
+                setFilter(nextVal);
+                setPage(1);
+              }}
+              options={[
+                {
+                  value: "PENDING",
+                  label: isBn
+                    ? `অপেক্ষমাণ (${formatLocalizedNumber(pendingCount, lang)})`
+                    : `Pending (${pendingCount})`,
+                },
+                {
+                  value: "ALL",
+                  label: isBn
+                    ? `সকল (${formatLocalizedNumber(deposits.length, lang)})`
+                    : `All (${deposits.length})`,
+                },
+              ]}
+            />
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -472,40 +465,41 @@ export function AdminDepositsQueue({
             </div>
           ) : (
             <>
-              <div className="divide-y divide-slate-200 sm:hidden dark:divide-slate-800">
+              <div className="divide-y divide-slate-100 sm:hidden dark:divide-[#1F2937]">
                 {displayed.map((d) => {
                   const cannotSelfReview = !isSuperAdmin && d.submittedBy === currentUserId;
                   return (
                     <div key={d.id} className="space-y-3 p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-slate-900 dark:text-slate-100">
-                            {d.memberName}
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {formatDhakaDate(d.depositDate, lang)} ·{" "}
-                            <span className="font-mono">{d.bankReference}</span>
-                          </p>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <MemberAvatar
+                            name={d.memberName}
+                            seed={d.memberId}
+                            sizeClass="h-9 w-9 text-xs"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-slate-900 dark:text-white">
+                              {d.memberName}
+                            </p>
+                            <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                              {formatDhakaDate(d.depositDate, lang)} ·{" "}
+                              {formatPaymentMethodLabel(d.paymentMethod, lang)}
+                            </p>
+                          </div>
                         </div>
                         <div className="text-right">
-                          <p className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                          <p className="font-bold text-slate-900 tabular-nums dark:text-white">
                             {formatBdt(d.amountPoisha, { locale: lang })}
                           </p>
-                          <Badge
-                            tone={
-                              d.status === "APPROVED"
-                                ? "success"
-                                : d.status === "REJECTED"
-                                ? "danger"
-                                : "warning"
-                            }
-                          >
+                          <Badge tone={statusToBadgeTone(d.status)}>
                             {translateDepositStatus(d.status, lang)}
                           </Badge>
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        <span className="font-mono font-semibold">{d.bankReference}</span>{" "}
+                        ·{" "}
                         {d.requestedAllocations.length === 0
                           ? isBn
                             ? "অবরাদ্দকৃত ক্রেডিট"
@@ -522,7 +516,7 @@ export function AdminDepositsQueue({
                         {d.hasProof ? (
                           <Button
                             size="sm"
-                            variant="secondary"
+                            variant="soft"
                             isLoading={proofLoadingId === d.id}
                             onClick={() => handleViewProof(d.id)}
                           >
@@ -537,7 +531,7 @@ export function AdminDepositsQueue({
 
                         {d.status === "PENDING" ? (
                           cannotSelfReview ? (
-                            <span className="text-xs text-amber-700 dark:text-amber-400">
+                            <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
                               {isBn
                                 ? "অন্য অ্যাডমিন যাচাই করবেন"
                                 : "Other admin must review"}
@@ -547,10 +541,11 @@ export function AdminDepositsQueue({
                               <Button
                                 size="sm"
                                 pill
-                                variant="primary"
+                                variant="success"
                                 className="flex-1"
                                 onClick={() => setApproveTarget(d)}
                               >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
                                 {isBn ? "অনুমোদন" : "Approve"}
                               </Button>
                               <Button
@@ -563,6 +558,7 @@ export function AdminDepositsQueue({
                                   setRejectTarget(d);
                                 }}
                               >
+                                <XCircle className="h-3.5 w-3.5" />
                                 {isBn ? "বাতিল" : "Reject"}
                               </Button>
                             </div>
@@ -583,7 +579,7 @@ export function AdminDepositsQueue({
                   <thead>
                     <tr>
                       <Th>{isBn ? "সদস্য" : "Member"}</Th>
-                      <Th>{isBn ? "তারিখ ও রেফ" : "Date & Ref"}</Th>
+                      <Th>{isBn ? "তারিখ ও মাধ্যম" : "Date & Method"}</Th>
                       <Th className="text-right">{isBn ? "পরিমাণ" : "Amount"}</Th>
                       <Th>{isBn ? "বরাদ্দ / ক্রেডিট" : "Intended Months"}</Th>
                       <Th>{isBn ? "স্লিপ" : "Proof"}</Th>
@@ -591,32 +587,44 @@ export function AdminDepositsQueue({
                       <Th className="text-right">{isBn ? "অ্যাকশন" : "Actions"}</Th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+                  <tbody className="divide-y divide-slate-100 bg-white dark:divide-[#1F2937] dark:bg-[#151A25]">
                     {displayed.map((d) => {
                       const cannotSelfReview = !isSuperAdmin && d.submittedBy === currentUserId;
                       return (
                         <tr key={d.id}>
                           <Td>
-                            <div className="font-medium text-slate-900 dark:text-slate-100">
-                              {d.memberName}
-                            </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400">
-                              {d.memberEmail.endsWith("@member.barakat.local")
-                                ? isBn
-                                  ? "ইউজারনেম লগইন"
-                                  : "Username login"
-                                : d.memberEmail}
+                            <div className="flex items-center gap-2.5">
+                              <MemberAvatar
+                                name={d.memberName}
+                                seed={d.memberId}
+                                sizeClass="h-8 w-8 text-[11px]"
+                              />
+                              <div>
+                                <div className="font-bold text-slate-900 dark:text-white">
+                                  {d.memberName}
+                                </div>
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
+                                  {d.memberEmail.endsWith("@member.barakat.local")
+                                    ? isBn
+                                      ? "ইউজারনেম লগইন"
+                                      : "Username login"
+                                    : d.memberEmail}
+                                </div>
+                              </div>
                             </div>
                           </Td>
                           <Td>
-                            <div className="whitespace-nowrap">
-                              {formatDhakaDate(d.depositDate, lang)}
+                            <div className="whitespace-nowrap tabular-nums">
+                              {formatDhakaDate(d.depositDate, lang)} ·{" "}
+                              <span className="font-medium text-slate-700 dark:text-slate-200">
+                                {formatPaymentMethodLabel(d.paymentMethod, lang)}
+                              </span>
                             </div>
                             <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
                               {d.bankReference}
                             </div>
                           </Td>
-                          <Td className="text-right font-semibold tabular-nums">
+                          <Td className="text-right font-bold tabular-nums">
                             {formatBdt(d.amountPoisha, { locale: lang })}
                           </Td>
                           <Td className="text-xs text-slate-600 dark:text-slate-400">
@@ -635,7 +643,7 @@ export function AdminDepositsQueue({
                             {d.hasProof ? (
                               <Button
                                 size="sm"
-                                variant="secondary"
+                                variant="soft"
                                 isLoading={proofLoadingId === d.id}
                                 onClick={() => handleViewProof(d.id)}
                               >
@@ -649,22 +657,14 @@ export function AdminDepositsQueue({
                             )}
                           </Td>
                           <Td>
-                            <Badge
-                              tone={
-                                d.status === "APPROVED"
-                                  ? "success"
-                                  : d.status === "REJECTED"
-                                  ? "danger"
-                                  : "warning"
-                              }
-                            >
+                            <Badge tone={statusToBadgeTone(d.status)}>
                               {translateDepositStatus(d.status, lang)}
                             </Badge>
                           </Td>
                           <Td className="text-right">
                             {d.status === "PENDING" ? (
                               cannotSelfReview ? (
-                                <span className="text-xs text-amber-700 dark:text-amber-400">
+                                <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
                                   {isBn
                                     ? "অন্য অ্যাডমিন যাচাই করবেন"
                                     : "Other admin must review"}
@@ -673,7 +673,7 @@ export function AdminDepositsQueue({
                                 <div className="flex justify-end gap-2">
                                   <Button
                                     size="sm"
-                                    variant="primary"
+                                    variant="success"
                                     onClick={() => setApproveTarget(d)}
                                   >
                                     {isBn ? "অনুমোদন" : "Approve"}

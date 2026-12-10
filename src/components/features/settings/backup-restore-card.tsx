@@ -195,7 +195,7 @@ export function BackupRestoreCard() {
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F2F1F9] text-[#332A92] dark:bg-indigo-950 dark:text-indigo-300">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F1F0FB] text-[#2E2A85] dark:bg-indigo-950/60 dark:text-[#4F46E5]">
             <DatabaseBackup className="h-4 w-4" />
           </span>
           <div>
@@ -216,15 +216,15 @@ export function BackupRestoreCard() {
         {feedback ? <Alert tone={feedback.tone}>{feedback.text}</Alert> : null}
 
         {/* Export / Download Section */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-[#332A92]/15 bg-[#F2F1F9]/60 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-indigo-800/50 dark:bg-indigo-950/30">
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#2E2A85]/15 bg-[#F1F0FB]/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#4F46E5]/30 dark:bg-indigo-950/25">
           <div className="space-y-1">
             <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               {isBn ? "১. পূর্ণ ব্যাকআপ ডাউনলোড" : "1. Download Full Backup"}
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-400">
               {isBn
-                ? "সব টেবিল ও আপলোডকৃত রসিদ/স্লিপসহ একটি .json ফাইল আপনার পিসিতে সেভ হবে।"
-                : "Exports all 11 tables and stored receipts/proofs into a single .json archive."}
+                ? "সব টেবিল (নোটিফিকেশন ও রিকনসিলিয়েশনসহ) এবং আপলোডকৃত রসিদ/ব্যাংক স্টেটমেন্টসহ একটি .json ফাইল সেভ হবে।"
+                : "Exports all society tables (including notifications & reconciliations) and stored receipts/statements into a single .json archive."}
             </p>
           </div>
           <Button
@@ -242,7 +242,7 @@ export function BackupRestoreCard() {
         </div>
 
         {/* Restore Section */}
-        <div className="space-y-4 rounded-2xl border border-slate-200/80 p-4 dark:border-slate-800">
+        <div className="space-y-4 rounded-2xl border border-slate-200/80 p-4 dark:border-[#1F2937]">
           <div className="space-y-1">
             <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               {isBn ? "২. ব্যাকআপ থেকে রিস্টোর করুন" : "2. Restore from Backup File"}
@@ -260,15 +260,15 @@ export function BackupRestoreCard() {
               type="file"
               accept="application/json,.json"
               onChange={handleFileSelect}
-              className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-[#F2F1F9] file:px-4 file:py-2 file:text-xs file:font-semibold file:text-[#332A92] hover:file:bg-[#E7E5F6] dark:text-slate-300 dark:file:bg-indigo-950 dark:file:text-indigo-300"
+              className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-[#F1F0FB] file:px-4 file:py-2 file:text-xs file:font-semibold file:text-[#2E2A85] hover:file:bg-[#E7E5F6] dark:text-slate-300 dark:file:bg-indigo-950/60 dark:file:text-indigo-300"
             />
           </div>
 
           {preview ? (
-            <div className="space-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
+            <div className="space-y-3 rounded-2xl bg-[#F8F9FC] p-4 dark:bg-[#0F131C]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  <FileJson className="h-4 w-4 text-[#332A92] dark:text-indigo-400" />
+                  <FileJson className="h-4 w-4 text-[#2E2A85] dark:text-[#4F46E5]" />
                   <span>{preview.fileName}</span>
                 </div>
                 {preview.exportedAt ? (
@@ -289,12 +289,12 @@ export function BackupRestoreCard() {
                 ].map((stat) => (
                   <div
                     key={stat.label}
-                    className="rounded-xl bg-white p-2.5 text-center shadow-2xs dark:bg-slate-900"
+                    className="rounded-xl bg-white p-2.5 text-center shadow-2xs dark:bg-[#151A25]"
                   >
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       {stat.label}
                     </p>
-                    <p className="mt-0.5 font-bold text-[#332A92] tabular-nums dark:text-indigo-300">
+                    <p className="mt-0.5 font-bold text-[#2E2A85] tabular-nums dark:text-indigo-300">
                       {formatLocalizedNumber(stat.value, lang)}
                     </p>
                   </div>

@@ -1,10 +1,14 @@
+import * as React from "react";
 import type { Metadata } from "next";
 import { TransactionsView } from "@/components/features/transactions/transactions-view";
 import { requireMemberContext } from "@/lib/auth/guards";
 import { getServerLocale } from "@/lib/i18n/server";
 import { normalizePage } from "@/lib/pagination";
 import { getExpensesPage } from "@/lib/queries/admin";
-import { getLedgerTransactionsPage } from "@/lib/queries/financial";
+import {
+  getGroupFinancialSummary,
+  getLedgerTransactionsPage,
+} from "@/lib/queries/financial";
 
 export const metadata: Metadata = {
   title: "Transactions",
@@ -25,15 +29,15 @@ export default async function TransactionsPage({
   const LEDGER_TYPE_OPTIONS = [
     {
       value: "DEPOSIT_CREDIT",
-      label: isBn ? "ডিপোজিট জমা" : "Deposit Credit",
+      label: isBn ? "ডিপোজিট জমা" : "Deposits",
     },
     {
       value: "EXPENSE_DEBIT",
-      label: isBn ? "খরচ" : "Expense Debit",
+      label: isBn ? "খরচ" : "Expenses",
     },
     {
       value: "EXPENSE_REVERSAL",
-      label: isBn ? "খরচ রিভার্সাল" : "Expense Reversal",
+      label: isBn ? "রিভার্সাল" : "Reversals",
     },
   ];
 
@@ -42,7 +46,8 @@ export default async function TransactionsPage({
   const ledgerPage = normalizePage(params.lPage);
   const expensePage = normalizePage(params.ePage);
 
-  const [ledgerResult, expensesResult] = await Promise.all([
+  const [summary, ledgerResult, expensesResult] = await Promise.all([
+    getGroupFinancialSummary(ctx.groupId),
     getLedgerTransactionsPage(ctx.groupId, {
       page: ledgerPage,
       pageSize: 25,
@@ -70,31 +75,46 @@ export default async function TransactionsPage({
     return `/transactions?${qs.toString()}`;
   }
 
-  const ledgerTotalPages = Math.max(1, Math.ceil(ledgerResult.totalCount / ledgerResult.pageSize));
+  const ledgerTotalPages = Math.max(
+    1,
+    Math.ceil(ledgerResult.totalCount / ledgerResult.pageSize)
+  );
   const expenseTotalPages = Math.max(
     1,
     Math.ceil(expensesResult.totalCount / expensesResult.pageSize)
   );
 
   return (
-    <TransactionsView
-      ledgerResult={ledgerResult}
-      expensesResult={expensesResult}
-      ledgerPrevHref={ledgerResult.page > 1 ? buildPageHref("lPage", ledgerResult.page - 1) : undefined}
-      ledgerNextHref={
-        ledgerResult.page < ledgerTotalPages
-          ? buildPageHref("lPage", ledgerResult.page + 1)
-          : undefined
-      }
-      expensePrevHref={
-        expensesResult.page > 1 ? buildPageHref("ePage", expensesResult.page - 1) : undefined
-      }
-      expenseNextHref={
-        expensesResult.page < expenseTotalPages
-          ? buildPageHref("ePage", expensesResult.page + 1)
-          : undefined
-      }
-      filterOptions={LEDGER_TYPE_OPTIONS}
-    />
+    <React.Suspense fallback={null}>
+      <TransactionsView
+        ledgerResult={ledgerResult}
+        expensesResult={expensesResult}
+        totalInPoisha={summary?.totalApprovedDepositsPoisha ?? 0}
+        totalOutPoisha={summary?.totalPostedExpensesPoisha ?? 0}
+        initialSearch={search}
+        initialType={entryType}
+        ledgerPrevHref={
+          ledgerResult.page > 1
+            ? buildPageHref("lPage", ledgerResult.page - 1)
+            : undefined
+        }
+        ledgerNextHref={
+          ledgerResult.page < ledgerTotalPages
+            ? buildPageHref("lPage", ledgerResult.page + 1)
+            : undefined
+        }
+        expensePrevHref={
+          expensesResult.page > 1
+            ? buildPageHref("ePage", expensesResult.page - 1)
+            : undefined
+        }
+        expenseNextHref={
+          expensesResult.page < expenseTotalPages
+            ? buildPageHref("ePage", expensesResult.page + 1)
+            : undefined
+        }
+        filterOptions={LEDGER_TYPE_OPTIONS}
+      />
+    </React.Suspense>
   );
 }
