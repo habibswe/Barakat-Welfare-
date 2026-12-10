@@ -374,7 +374,10 @@ export function AppShell({
 
       {/* Navigation Links */}
       <nav className="no-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto" aria-label="Primary">
-        {visibleNavItems.map((item) => {
+        {(isAdminPortal
+          ? visibleNavItems.filter((item) => item.href !== "/admin/deposits")
+          : visibleNavItems
+        ).map((item) => {
           const Icon = item.icon;
           const isActive =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
