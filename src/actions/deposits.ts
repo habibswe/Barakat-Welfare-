@@ -7,7 +7,9 @@ import {
   requireMemberContext,
   requireSuperAdminContext,
 } from "@/lib/auth/guards";
+import { getMonthBoundsFromIsoDate } from "@/lib/finance/dates";
 import { parseBdtToPoisha, poishaToDecimalString } from "@/lib/finance/money";
+import { formatDepositMonthDuplicateMessage } from "@/lib/i18n/feedback";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   allocateCreditSchema,
@@ -74,6 +76,35 @@ export async function submitDepositForMemberAction(input: {
           .toUpperCase()}`;
 
   const supabase = await createSupabaseServerClient();
+
+  // Enforce at most 1 active (PENDING or APPROVED) deposit per calendar month
+  const { yearMonth, monthStart, monthEnd } = getMonthBoundsFromIsoDate(
+    parsed.data.depositDate
+  );
+  const { data: existingMonthDeposits } = await supabase
+    .from("deposits")
+    .select("id, status")
+    .eq("group_id", ctx.groupId)
+    .eq("member_id", parsed.data.targetMemberId)
+    .gte("deposit_date", monthStart)
+    .lte("deposit_date", monthEnd)
+    .in("status", ["APPROVED", "PENDING"])
+    .limit(2);
+
+  if (existingMonthDeposits && existingMonthDeposits.length > 0) {
+    const hasApproved = existingMonthDeposits.some(
+      (d) => d.status === "APPROVED"
+    );
+    return {
+      ok: false,
+      message: formatDepositMonthDuplicateMessage(
+        yearMonth,
+        hasApproved ? "APPROVED" : "PENDING",
+        "en"
+      ),
+    };
+  }
+
   let rpcRes = await supabase.rpc("submit_deposit_for_member", {
     p_group_id: ctx.groupId,
     p_target_member_id: parsed.data.targetMemberId,

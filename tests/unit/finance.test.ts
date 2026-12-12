@@ -12,10 +12,15 @@ import {
   addMonths,
   getDaysInMonth,
   getDhakaToday,
+  getMonthBoundsFromIsoDate,
   getMonthEndIsoDate,
   isLeapYear,
   isPastDeadline,
 } from "@/lib/finance/dates";
+import {
+  formatDepositMonthDuplicateMessage,
+  translateFeedback,
+} from "@/lib/i18n/feedback";
 import {
   calculateRemainingPoisha,
   deriveContributionStatus,
@@ -176,5 +181,27 @@ describe("derived contribution statuses", () => {
     expect(poishaToBanglaWords(0)).toBe("শূন্য টাকা মাত্র");
     expect(poishaToBanglaWords(5_000_000)).toBe("পঞ্চাশ হাজার টাকা মাত্র");
     expect(poishaToBanglaWords(15_500_000)).toBe("এক লক্ষ পঞ্চান্ন হাজার টাকা মাত্র");
+  });
+
+  it("computes calendar month bounds and localized duplicate deposit warnings", () => {
+    expect(getMonthBoundsFromIsoDate("2026-12-12")).toEqual({
+      year: 2026,
+      month: 12,
+      yearMonth: "2026-12",
+      monthStart: "2026-12-01",
+      monthEnd: "2026-12-31",
+    });
+
+    expect(
+      formatDepositMonthDuplicateMessage("2026-12", "APPROVED", "bn")
+    ).toBe("আপনার ডিসেম্বর ২০২৬ মাসের টাকা ইতিমধ্যে জমা হয়েছে।");
+
+    expect(
+      formatDepositMonthDuplicateMessage("2026-12", "PENDING", "en", "Karim")
+    ).toBe("Karim already has a pending deposit for December 2026.");
+
+    expect(
+      translateFeedback("ALREADY_DEPOSITED_FOR_MONTH:2026-12", "bn")
+    ).toBe("আপনার ডিসেম্বর ২০২৬ মাসের টাকা ইতিমধ্যে জমা হয়েছে।");
   });
 });

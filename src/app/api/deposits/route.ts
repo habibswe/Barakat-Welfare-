@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { requireMemberApiContext } from "@/lib/auth/guards";
+import { getMonthBoundsFromIsoDate } from "@/lib/finance/dates";
 import { parseBdtToPoisha, poishaToDecimalString, sumPoisha } from "@/lib/finance/money";
+import { formatDepositMonthDuplicateMessage } from "@/lib/i18n/feedback";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -209,6 +211,36 @@ export async function POST(request: Request) {
   if (existingRef) {
     return NextResponse.json(
       { error: "This bank transaction reference has already been submitted." },
+      { status: 409 }
+    );
+  }
+
+  // Enforce at most 1 active (PENDING or APPROVED) deposit per calendar month
+  const { yearMonth, monthStart, monthEnd } = getMonthBoundsFromIsoDate(
+    parsed.data.depositDate
+  );
+  const { data: existingMonthDeposits } = await supabase
+    .from("deposits")
+    .select("id, status")
+    .eq("group_id", ctx.groupId)
+    .eq("member_id", ctx.memberId)
+    .gte("deposit_date", monthStart)
+    .lte("deposit_date", monthEnd)
+    .in("status", ["APPROVED", "PENDING"])
+    .limit(2);
+
+  if (existingMonthDeposits && existingMonthDeposits.length > 0) {
+    const hasApproved = existingMonthDeposits.some(
+      (d) => d.status === "APPROVED"
+    );
+    return NextResponse.json(
+      {
+        error: formatDepositMonthDuplicateMessage(
+          yearMonth,
+          hasApproved ? "APPROVED" : "PENDING",
+          "en"
+        ),
+      },
       { status: 409 }
     );
   }

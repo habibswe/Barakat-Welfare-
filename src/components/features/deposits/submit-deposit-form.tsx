@@ -21,7 +21,10 @@ import { AmountInput, FieldWrapper, Textarea } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination";
 import { formatDhakaDate } from "@/lib/finance/dates";
 import { formatBdt, parseBdtToPoisha } from "@/lib/finance/money";
-import { translateFeedback } from "@/lib/i18n/feedback";
+import {
+  formatDepositMonthDuplicateMessage,
+  translateFeedback,
+} from "@/lib/i18n/feedback";
 import { translateDepositStatus } from "@/lib/i18n/labels";
 import { slicePage } from "@/lib/pagination";
 import type { DepositSummaryItem } from "@/lib/queries/financial";
@@ -65,6 +68,25 @@ export function SubmitDepositView({
     () => slicePage(ownDeposits, historyPage, historyPageSize),
     [ownDeposits, historyPage]
   );
+
+  const selectedYearMonth = depositDate.slice(0, 7);
+  const existingMonthDeposit = React.useMemo(
+    () =>
+      ownDeposits.find(
+        (d) =>
+          d.depositDate.slice(0, 7) === selectedYearMonth &&
+          d.status !== "REJECTED"
+      ) ?? null,
+    [ownDeposits, selectedYearMonth]
+  );
+
+  const existingMonthWarning = existingMonthDeposit
+    ? formatDepositMonthDuplicateMessage(
+        selectedYearMonth,
+        existingMonthDeposit.status === "APPROVED" ? "APPROVED" : "PENDING",
+        lang
+      )
+    : null;
 
   let parsedCurrentPoisha = -1;
   try {
@@ -317,9 +339,14 @@ export function SubmitDepositView({
               size="lg"
               className="w-full"
               isLoading={submitting}
+              disabled={Boolean(existingMonthDeposit)}
             >
               {isBn ? "অনুমোদনের জন্য জমা দিন" : "Submit for approval"}
             </Button>
+
+            {existingMonthWarning ? (
+              <Alert tone="warning">{existingMonthWarning}</Alert>
+            ) : null}
           </form>
         </CardContent>
       </Card>

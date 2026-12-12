@@ -51,7 +51,7 @@ export function LandingView({
         {
           icon: ScrollText,
           title: "সমিতির নীতিমালা ও গঠনতন্ত্র",
-          desc: "১–১১ নং ধারা, কার্যকরী কমিটির পদবী এবং সদস্যদের সম্মিলিত নিয়মকানুন সবার জন্য উন্মুক্ত।",
+          desc: "১–১০ নং ধারা, কার্যকরী কমিটির পদবী এবং সদস্যদের সম্মিলিত নিয়মকানুন সবার জন্য উন্মুক্ত।",
         },
         {
           icon: Landmark,
@@ -83,7 +83,7 @@ export function LandingView({
         {
           icon: ScrollText,
           title: "Society Constitution & Bylaws",
-          desc: "Bilingual Articles 1–11, live Executive Committee roster, and member-agreed policies in one place.",
+          desc: "Bilingual Articles 1–10, Executive Committee structure, and member-agreed policies in one place.",
         },
         {
           icon: Landmark,
@@ -327,13 +327,13 @@ export function LandingView({
             </span>
             <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
               {isBn
-                ? "বারাকাত ওয়েলফেয়ার সোসাইটির নীতিমালা (১–১১ নং ধারা)"
-                : "Barakat Welfare Society Bylaws (Articles 1–11)"}
+                ? "বারাকাত ওয়েলফেয়ার সোসাইটির নীতিমালা (১–১০ নং ধারা)"
+                : "Barakat Welfare Society Bylaws (Articles 1–10)"}
             </h2>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               {isBn
-                ? "সদস্য হওয়ার নিয়ম, মাসিক চাঁদা, বিকাশ/নগদ চার্জ নীতি, কার্যকরী কমিটি ও অডিট নিয়মাবলি।"
-                : "Membership rules, monthly dues, bKash/Nagad fee policy, executive committee structure, and audit guidelines."}
+                ? "সদস্য হওয়ার নিয়ম, মাসিক চাঁদা ও তহবিল, কার্যকরী কমিটি, সভা, শৃঙ্খলা ও অডিট নিয়মাবলি।"
+                : "Membership rules, monthly dues and fund policies, executive committee structure, meetings, discipline, and audit guidelines."}
             </p>
           </div>
 

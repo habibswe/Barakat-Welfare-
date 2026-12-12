@@ -73,6 +73,35 @@
   }
 }
 
+@keyframes bws-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.bws-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.7) 0%,
+    rgba(241, 245, 249, 0.95) 50%,
+    rgba(226, 232, 240, 0.7) 100%
+  );
+  background-size: 200% 100%;
+  animation: bws-shimmer 1.4s ease-in-out infinite;
+}
+
+html.dark .bws-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(21, 26, 37, 0.85) 0%,
+    rgba(31, 41, 55, 0.95) 50%,
+    rgba(21, 26, 37, 0.85) 100%
+  );
+}
+
 @media print {
   @page {
     size: A4 portrait;

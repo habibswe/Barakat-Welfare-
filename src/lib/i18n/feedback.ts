@@ -1,3 +1,4 @@
+import { formatMonthLabel } from "@/lib/finance/dates";
 import type { AppLocale } from "./types";
 
 export function pickMsg(locale: AppLocale, bn: string, en: string): string {
@@ -126,11 +127,84 @@ const PATTERN_FEEDBACK_BN: Array<[RegExp, (...args: string[]) => string]> = [
     /^Enter your password\.$/,
     () => "আপনার পাসওয়ার্ড লিখুন।",
   ],
+  [
+    /ALREADY_DEPOSITED_FOR_MONTH:(\d{4})-(\d{2})/,
+    (_, y, m) =>
+      `আপনার ${formatMonthLabel(Number(y), Number(m), "bn")} মাসের টাকা ইতিমধ্যে জমা হয়েছে।`,
+  ],
+  [
+    /PENDING_DEPOSIT_FOR_MONTH:(\d{4})-(\d{2})/,
+    (_, y, m) =>
+      `আপনার ${formatMonthLabel(Number(y), Number(m), "bn")} মাসের একটি জমা ইতিমধ্যে অনুমোদনের অপেক্ষায় আছে।`,
+  ],
+  [
+    /^Your deposit for (.+) has already been approved\.$/,
+    (_, label) => `আপনার ${label} মাসের টাকা ইতিমধ্যে জমা হয়েছে।`,
+  ],
+  [
+    /^You already have a pending deposit for (.+)\.$/,
+    (_, label) => `আপনার ${label} মাসের একটি জমা ইতিমধ্যে অনুমোদনের অপেক্ষায় আছে।`,
+  ],
 ];
 
+export function formatDepositMonthDuplicateMessage(
+  yearMonth: string,
+  existingStatus: "APPROVED" | "PENDING",
+  locale: AppLocale,
+  memberName?: string
+): string {
+  const [yStr, mStr] = yearMonth.split("-");
+  const y = Number.parseInt(yStr ?? "0", 10);
+  const m = Number.parseInt(mStr ?? "0", 10);
+  const monthLabel =
+    y > 0 && m >= 1 && m <= 12 ? formatMonthLabel(y, m, locale) : yearMonth;
+
+  if (memberName) {
+    if (locale === "bn") {
+      return existingStatus === "APPROVED"
+        ? `${memberName}-এর ${monthLabel} মাসের টাকা ইতিমধ্যে জমা হয়েছে।`
+        : `${memberName}-এর ${monthLabel} মাসের একটি জমা ইতিমধ্যে অনুমোদনের অপেক্ষায় আছে।`;
+    }
+    return existingStatus === "APPROVED"
+      ? `${memberName} already has an approved deposit for ${monthLabel}.`
+      : `${memberName} already has a pending deposit for ${monthLabel}.`;
+  }
+
+  if (locale === "bn") {
+    return existingStatus === "APPROVED"
+      ? `আপনার ${monthLabel} মাসের টাকা ইতিমধ্যে জমা হয়েছে।`
+      : `আপনার ${monthLabel} মাসের একটি জমা ইতিমধ্যে অনুমোদনের অপেক্ষায় আছে।`;
+  }
+  return existingStatus === "APPROVED"
+    ? `Your deposit for ${monthLabel} has already been approved.`
+    : `You already have a pending deposit for ${monthLabel}.`;
+}
+
 export function translateFeedback(message: string, locale: AppLocale): string {
-  if (locale !== "bn" || !message) return message;
+  if (!message) return message;
   const trimmed = message.trim();
+
+  // Always normalize raw RPC codes into readable English when locale === "en"
+  if (locale === "en") {
+    const approvedMatch = trimmed.match(/ALREADY_DEPOSITED_FOR_MONTH:(\d{4})-(\d{2})/);
+    if (approvedMatch) {
+      return formatDepositMonthDuplicateMessage(
+        `${approvedMatch[1]}-${approvedMatch[2]}`,
+        "APPROVED",
+        "en"
+      );
+    }
+    const pendingMatch = trimmed.match(/PENDING_DEPOSIT_FOR_MONTH:(\d{4})-(\d{2})/);
+    if (pendingMatch) {
+      return formatDepositMonthDuplicateMessage(
+        `${pendingMatch[1]}-${pendingMatch[2]}`,
+        "PENDING",
+        "en"
+      );
+    }
+    return message;
+  }
+
   if (EXACT_FEEDBACK_BN[trimmed]) {
     return EXACT_FEEDBACK_BN[trimmed];
   }

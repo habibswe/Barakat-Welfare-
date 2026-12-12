@@ -31,7 +31,10 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { TableContainer, Td, Th } from "@/components/ui/table";
 import { formatDhakaDate, formatMonthShort } from "@/lib/finance/dates";
 import { formatBdt, formatLocalizedNumber } from "@/lib/finance/money";
-import { translateFeedback } from "@/lib/i18n/feedback";
+import {
+  formatDepositMonthDuplicateMessage,
+  translateFeedback,
+} from "@/lib/i18n/feedback";
 import { translateDepositStatus } from "@/lib/i18n/labels";
 import { slicePage } from "@/lib/pagination";
 import type { DepositSummaryItem } from "@/lib/queries/financial";
@@ -87,6 +90,30 @@ export function AdminDepositsQueue({
     text: string;
   } | null>(null);
   const [submittingProxy, setSubmittingProxy] = React.useState(false);
+
+  const proxyYearMonth = proxyDate.slice(0, 7);
+  const existingProxyMonthDeposit = React.useMemo(
+    () =>
+      deposits.find(
+        (d) =>
+          d.memberId === proxyMemberId &&
+          d.depositDate.slice(0, 7) === proxyYearMonth &&
+          d.status !== "REJECTED"
+      ) ?? null,
+    [deposits, proxyMemberId, proxyYearMonth]
+  );
+
+  const selectedProxyMember = activeMembers.find((m) => m.id === proxyMemberId);
+  const existingProxyMonthWarning = existingProxyMonthDeposit
+    ? formatDepositMonthDuplicateMessage(
+        proxyYearMonth,
+        existingProxyMonthDeposit.status === "APPROVED"
+          ? "APPROVED"
+          : "PENDING",
+        lang,
+        selectedProxyMember?.fullName
+      )
+    : null;
 
   const [filter, setFilter] = React.useState<"PENDING" | "ALL">("PENDING");
   const [search, setSearch] = React.useState("");
@@ -375,10 +402,15 @@ export function AdminDepositsQueue({
                   pill
                   className="w-full sm:w-auto"
                   isLoading={submittingProxy}
+                  disabled={Boolean(existingProxyMonthDeposit)}
                 >
                   {isBn ? "সদস্যের পক্ষে জমা দিন" : "Record Member Deposit"}
                 </Button>
               </div>
+
+              {existingProxyMonthWarning ? (
+                <Alert tone="warning">{existingProxyMonthWarning}</Alert>
+              ) : null}
             </form>
           </CardContent>
         </Card>

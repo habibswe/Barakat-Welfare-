@@ -1,9 +1,12 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button } from "./button";
+
+const emptySubscribe = () => () => {};
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -33,6 +36,11 @@ export function ConfirmDialog({
   children,
 }: ConfirmDialogProps) {
   const { lang } = usePreferences();
+  const isClient = React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const resolvedConfirmLabel =
     confirmLabel ?? (lang === "bn" ? "নিশ্চিত করুন" : "Confirm");
   const resolvedCancelLabel =
@@ -49,16 +57,16 @@ export function ConfirmDialog({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, isSubmitting, onCancel]);
 
-  if (!open) return null;
+  if (!open || !isClient) return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:items-center lg:p-6"
     >
-      <div className="w-full max-w-md rounded-t-[28px] border border-slate-200/80 bg-white pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl animate-[bws-slideup_0.25s_cubic-bezier(0.2,0.8,0.2,1)] lg:rounded-3xl lg:pb-0 lg:animate-[bws-fadein_0.2s_ease-out] dark:border-[#1F2937] dark:bg-[#151A25]">
+      <div className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-[28px] border border-slate-200/80 bg-white pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl animate-[bws-slideup_0.25s_cubic-bezier(0.2,0.8,0.2,1)] lg:rounded-3xl lg:pb-0 lg:animate-[bws-fadein_0.2s_ease-out] dark:border-[#1F2937] dark:bg-[#151A25]">
         <div className="mx-auto mt-3 h-1.5 w-10 rounded-full bg-slate-200 lg:hidden dark:bg-[#2A3344]" />
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4 dark:border-[#1F2937]">
           <h3
@@ -78,7 +86,7 @@ export function ConfirmDialog({
           </button>
         </div>
 
-        <div className="space-y-4 px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <p className="text-[13.5px] leading-relaxed text-slate-600 dark:text-slate-300">
             {description}
           </p>
@@ -107,6 +115,7 @@ export function ConfirmDialog({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

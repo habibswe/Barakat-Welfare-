@@ -252,3 +252,26 @@ export function formatDhakaDateTime(
   const formatted = dhakaDisplayDateTimeFormatter.format(date);
   return locale === "bn" ? `${toBnDigits(formatted)} (BST)` : `${formatted} (BST)`;
 }
+
+/**
+ * Returns the calendar month bounds (YYYY-MM-01 .. YYYY-MM-lastDay) for an ISO date.
+ */
+export function getMonthBoundsFromIsoDate(isoDate: string): {
+  year: number;
+  month: number;
+  yearMonth: string;
+  monthStart: string;
+  monthEnd: string;
+} {
+  assertValidIsoDate(isoDate);
+  const [yearStr, monthStr] = isoDate.split("-");
+  const year = Number.parseInt(yearStr ?? "0", 10);
+  const month = Number.parseInt(monthStr ?? "0", 10);
+  return {
+    year,
+    month,
+    yearMonth: `${yearStr}-${monthStr}`,
+    monthStart: getMonthStartIsoDate(year, month),
+    monthEnd: getMonthEndIsoDate(year, month),
+  };
+}

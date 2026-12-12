@@ -91,7 +91,7 @@ export function ConstitutionView({
             <div className="text-center">
               <div className="mx-auto mb-1.5 w-32 border-b border-slate-400" />
               <p className="text-xs font-bold text-slate-800 dark:text-slate-200 print:text-slate-800">
-                {lang === "bn" ? "সাধারণ সম্পাদক" : "General Secretary"}
+                {lang === "bn" ? "সম্পাদক" : "Secretary"}
               </p>
             </div>
             <div className="text-center">
